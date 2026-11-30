@@ -137,6 +137,7 @@ from .const import (
     CONF_USE_EXIT,
     CONF_VACUUM,
     CONF_VACUUM_CHARGING,
+    CONF_VACUUM_HOLD,
     CONF_VOLUME_PLAYERS,
     CONF_WIFI_SENSORS,
     DEFAULTS,
@@ -158,7 +159,13 @@ from .logic import state_machine as sm
 from .logic.call import CallSettings, dial_input, plan
 from .logic.code import hash_code, is_legacy, verify_code
 from .logic.misc import anyone_connected, join_names, next_daily, tag_action
-from .logic.sensors import INVALID, contact_counts, effective_state, motion_suppressed
+from .logic.sensors import (
+    INVALID,
+    contact_counts,
+    effective_state,
+    effective_vacuum,
+    motion_suppressed,
+)
 from .messages import resolve_language, text
 
 type AlarmConfigEntry = ConfigEntry[AlarmEngine]
@@ -257,6 +264,9 @@ class AlarmEngine(DataUpdateCoordinator[None]):
 
     def __init__(self, hass: HomeAssistant, entry: AlarmConfigEntry) -> None:
         super().__init__(hass, LOGGER, config_entry=entry, name=NAME)
+        self._vacuum_valid: State | None = None
+        self._vacuum_valid_since: datetime | None = None
+        self._vacuum_outage: datetime | None = None
         self.global_device_id: str | None = None
         self.sensors: dict[str, Sensor] = {}
         self.cameras: dict[str, Camera] = {}
@@ -428,6 +438,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         """Load stored state, register listeners and timers."""
         stored = await self._store.async_load() or {}
         self._restore(stored)
+        self._update_vacuum()
         now = dt_util.utcnow()
         for sensor in self.sensors.values():
             self.tracker.update(sensor.conf.entity_id, self.effective(sensor))
@@ -747,13 +758,46 @@ class AlarmEngine(DataUpdateCoordinator[None]):
 
     # ------------------------------------------------------------------ sensors
 
-    def motion_suppressed(self) -> bool:
+    def _update_vacuum(self) -> None:
+        """Remember valid states and the beginning of an uninterrupted outage."""
         vacuum = self._state(self.opt(CONF_VACUUM))
-        ago = None
-        if vacuum is not None:
-            ago = (dt_util.utcnow() - vacuum.last_changed).total_seconds()
-        return motion_suppressed(
+        if vacuum is None or vacuum.state in INVALID:
+            if self._vacuum_outage is None:
+                self._vacuum_outage = vacuum.last_changed if vacuum else dt_util.utcnow()
+        else:
+            if self._vacuum_valid is None or self._vacuum_valid.state != vacuum.state:
+                self._vacuum_valid_since = vacuum.last_changed
+            self._vacuum_valid = vacuum
+            self._vacuum_outage = None
+        self._cancel("vacuum_hold")
+        if self._vacuum_outage is not None and self._vacuum_valid is not None:
+            end = self._vacuum_outage + timedelta(seconds=float(self.opt(CONF_VACUUM_HOLD)))
+            if end > dt_util.utcnow():
+                self._schedule("vacuum_hold", end, self._vacuum_hold_expired)
+
+    def _effective_vacuum(self) -> tuple[str | None, float | None]:
+        """Resolve the vacuum state and age shared by motion and camera rules."""
+        vacuum = self._state(self.opt(CONF_VACUUM))
+        now = dt_util.utcnow()
+        return effective_vacuum(
             vacuum.state if vacuum else None,
+            (now - vacuum.last_changed).total_seconds() if vacuum else None,
+            (now - self._vacuum_outage).total_seconds() if self._vacuum_outage else None,
+            self._vacuum_valid.state if self._vacuum_valid else None,
+            (now - self._vacuum_valid_since).total_seconds() if self._vacuum_valid_since else None,
+            float(self.opt(CONF_VACUUM_HOLD)),
+        )
+
+    def _vacuum_hold_expired(self, now: datetime) -> None:
+        """Apply motion and camera rules when an outage outlasts the hold."""
+        self._schedule_dock_grace()
+        self._evaluate_sensors(now)
+        self._camera_rules_changed()
+
+    def motion_suppressed(self) -> bool:
+        state, ago = self._effective_vacuum()
+        return motion_suppressed(
+            state,
             ago,
             self._value(self.opt(CONF_FAULT_SENSOR)),
             float(self.opt(CONF_DOCK_GRACE)),
@@ -785,12 +829,13 @@ class AlarmEngine(DataUpdateCoordinator[None]):
 
     def _schedule_dock_grace(self) -> None:
         """Re-evaluate motion when the grace time after docking is over."""
-        vacuum = self._state(self.opt(CONF_VACUUM))
-        if vacuum is None or vacuum.state != "docked":
-            self._cancel("dock_grace")
+        self._cancel("dock_grace")
+        state, ago = self._effective_vacuum()
+        if state != "docked" or ago is None:
             return
-        end = vacuum.last_changed + timedelta(seconds=float(self.opt(CONF_DOCK_GRACE)))
-        if end > dt_util.utcnow():
+        remaining = float(self.opt(CONF_DOCK_GRACE)) - ago
+        if remaining > 0:
+            end = dt_util.utcnow() + timedelta(seconds=remaining)
             self._schedule("dock_grace", end, lambda now: self._evaluate_sensors(now))
 
     @callback
@@ -798,6 +843,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         now = dt_util.utcnow()
         entity_id = event.data["entity_id"]
         if entity_id == self.opt(CONF_VACUUM):
+            self._update_vacuum()
             self._schedule_dock_grace()
         new = event.data["new_state"]
         old = event.data["old_state"]
@@ -1708,8 +1754,11 @@ class AlarmEngine(DataUpdateCoordinator[None]):
 
     def _frigate_mode(self) -> str:
         vacuum = self._state(self.opt(CONF_VACUUM))
+        state, _ = self._effective_vacuum()
+        if (vacuum is None or vacuum.state in INVALID) and state not in (None, *INVALID):
+            vacuum = self._vacuum_valid
         active = cam.vacuum_active(
-            vacuum.state if vacuum else None,
+            state,
             vacuum.attributes.get("is_docked") if vacuum else None,
             self._value(self.opt(CONF_VACUUM_CHARGING)),
         )
@@ -1935,6 +1984,11 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             "test": sorted(self.test) if self.test is not None else None,
             "open": [s.conf.entity_id for s in self.open_sensors()],
             "motion_suppressed": self.motion_suppressed(),
+            "vacuum": {
+                "effective_state": self._effective_vacuum()[0],
+                "valid_since": _iso(self._vacuum_valid_since),
+                "outage_since": _iso(self._vacuum_outage),
+            },
             "last_cause": self.last_cause,
             "last_triggered": _iso(self.last_triggered),
             "kids_home": self.kids_home,

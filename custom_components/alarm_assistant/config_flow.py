@@ -138,6 +138,7 @@ from .const import (
     CONF_USE_EXIT,
     CONF_VACUUM,
     CONF_VACUUM_CHARGING,
+    CONF_VACUUM_HOLD,
     CONF_VOLUME_PLAYERS,
     CONF_WIFI_SENSORS,
     DEFAULTS,
@@ -326,6 +327,7 @@ def _motion_schema(hass: HomeAssistant, v: dict[str, Any]) -> vol.Schema:
             _opt(CONF_VACUUM, v): _entity(["vacuum"]),
             _opt(CONF_VACUUM_CHARGING, v): _entity(["binary_sensor"]),
             _req(CONF_DOCK_GRACE, v): _number(CONF_DOCK_GRACE),
+            _req(CONF_VACUUM_HOLD, v): _number(CONF_VACUUM_HOLD),
             _opt(CONF_FAULT_SENSOR, v): _entity(["binary_sensor"]),
             _req(CONF_NOTIFY_SUPPRESSED, v): BooleanSelector(),
         }

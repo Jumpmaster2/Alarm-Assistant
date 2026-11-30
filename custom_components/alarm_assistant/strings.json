@@ -131,14 +131,16 @@
           "vacuum_charging": "Vacuum charging sensor",
           "dock_grace": "Grace time after docking",
           "fault_sensor": "Fault sensor",
-          "notify_suppressed_motion": "Report suppressed motion"
+          "notify_suppressed_motion": "Report suppressed motion",
+          "vacuum_hold": "Hold state during short outages"
         },
         "data_description": {
           "vacuum": "Motion does not count while it cleans or returns.",
           "vacuum_charging": "Used by the camera rules.",
           "fault_sensor": "While on (or unavailable) motion does not count, e.g. when the vacuum bridge fails.",
           "notify_suppressed_motion": "Technical notification for every motion while armed and the fault sensor is on.",
-          "dock_grace": "Motion does not count for this time after docking (the robot often still moves). Example: 120 s."
+          "dock_grace": "Motion does not count for this time after docking (the robot often still moves). Example: 120 s.",
+          "vacuum_hold": "Keep the last vacuum state for this long during a short outage (unavailable). After that it counts as unavailable. 0 = off. Example: 60 s."
         }
       },
       "reactions": {

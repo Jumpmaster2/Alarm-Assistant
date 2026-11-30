@@ -48,6 +48,7 @@ CONF_UNAVAILABLE_DELAY = "unavailable_delay"
 # ---------- motion
 CONF_VACUUM = "vacuum"
 CONF_VACUUM_CHARGING = "vacuum_charging"
+CONF_VACUUM_HOLD = "vacuum_hold"
 CONF_DOCK_GRACE = "dock_grace"
 CONF_FAULT_SENSOR = "fault_sensor"
 CONF_NOTIFY_SUPPRESSED = "notify_suppressed_motion"
@@ -134,6 +135,7 @@ DEFAULTS: Final[dict[str, object]] = {
     CONF_NOTIFY_UNAVAILABLE: True,
     CONF_UNAVAILABLE_DELAY: 60,
     CONF_DOCK_GRACE: 120,
+    CONF_VACUUM_HOLD: 60,
     CONF_NOTIFY_SUPPRESSED: True,
     CONF_ANNOUNCE_ENTITIES: [],
     CONF_SPEAK_SERVICES: [],
@@ -269,6 +271,7 @@ RANGES: Final[dict[str, tuple[float, float, float, str | None]]] = {
     CONF_TRIGGER_TIME: (0, 7200, 1, "s"),
     CONF_UNAVAILABLE_DELAY: (0, 3600, 1, "s"),
     CONF_DOCK_GRACE: (0, 1800, 1, "s"),
+    CONF_VACUUM_HOLD: (0, 1800, 1, "s"),
     CONF_ALARM_VOLUME: (0, 1, 0.01, None),
     CONF_RESET_VOLUME: (0, 1, 0.01, None),
     CONF_RESET_AFTER: (0, 600, 1, "s"),

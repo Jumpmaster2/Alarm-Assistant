@@ -387,6 +387,7 @@ const SETTINGS = {
         ["vacuum", "entity", { domains: ["vacuum"] }],
         ["vacuum_charging", "entity", { domains: ["binary_sensor"] }],
         ["dock_grace", "number", { unit: "s", min: 0, max: 1800 }],
+        ["vacuum_hold", "number", { unit: "s", min: 0, max: 1800 }],
         ["fault_sensor", "entity", { domains: ["binary_sensor"] }],
         ["notify_suppressed_motion", "bool"],
       ],

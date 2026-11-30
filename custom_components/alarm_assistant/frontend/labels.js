@@ -90,6 +90,10 @@ export const LABELS = {
    "Unterdrückte Bewegung melden",
    "Technische Meldung bei jeder Bewegung, solange scharf und der Fehler-Sensor an ist."
   ],
+  "vacuum_hold": [
+   "Status halten bei kurzem Ausfall",
+   "So lange gilt bei einem kurzen Ausfall des Saugroboters (nicht verfügbar) weiter sein letzter Zustand. Danach zählt er als nicht verfügbar. 0 = aus. Beispiel: 60 s."
+  ],
   "announce_entities": [
    "Durchsage-Ziele",
    "Benachrichtigungs-Entitäten (z. B. Alexa-Durchsage auf allen Geräten)."
@@ -515,6 +519,10 @@ export const LABELS = {
   "notify_suppressed_motion": [
    "Report suppressed motion",
    "Technical notification for every motion while armed and the fault sensor is on."
+  ],
+  "vacuum_hold": [
+   "Hold state during short outages",
+   "Keep the last vacuum state for this long during a short outage (unavailable). After that it counts as unavailable. 0 = off. Example: 60 s."
   ],
   "announce_entities": [
    "Announcement targets",

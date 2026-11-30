@@ -392,3 +392,30 @@ async def test_user_flow_takes_over_sensors(hass: HomeAssistant, base_states) ->
     assert subs[BALCONY].data["type"] == "window"
     assert subs["binary_sensor.hall"].data["type"] == "motion"
     assert hass.states.get("alarm_control_panel.alarm_assistant") is not None
+
+
+async def test_motion_options_vacuum_hold(hass: HomeAssistant, base_states) -> None:
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "motion"}
+    )
+    schema = result["data_schema"].schema
+    hold = next(key for key in schema if key == "vacuum_hold")
+    assert hold.default() == 60
+    selector = schema[hold]
+    assert selector.config == {
+        "min": 0,
+        "max": 1800,
+        "step": 1,
+        "unit_of_measurement": "s",
+        "mode": "box",
+    }
+    await _options(
+        hass,
+        entry,
+        "motion",
+        {"dock_grace": 120, "vacuum_hold": 0, "notify_suppressed_motion": True},
+    )
+    assert entry.options["vacuum_hold"] == 0

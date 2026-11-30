@@ -919,3 +919,126 @@ async def test_remove_entry_deletes_issue(
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, "missing_entities") is None
+
+
+async def test_vacuum_cleaning_blip(
+    hass: HomeAssistant, base_states, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    """Motion stays suppressed through a six second cloud outage."""
+    freezer.move_to(START)
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    await _arm(hass)
+    await set_state(hass, VACUUM, "cleaning")
+    await set_state(hass, VACUUM, "unavailable")
+    await advance(hass, freezer, 6)
+    await set_state(hass, MOTION, "on")
+    assert _state(hass) == "armed_away"
+    await set_state(hass, VACUUM, "cleaning")
+    assert _state(hass) == "armed_away"
+    assert "vacuum_hold" not in entry.runtime_data._timers
+    await advance(hass, freezer, 65)
+    assert _state(hass) == "armed_away"
+
+
+@pytest.mark.parametrize("outage_state", ["unavailable", "unknown", None])
+async def test_vacuum_hold_expires(
+    hass: HomeAssistant, base_states, calls, freezer: FrozenDateTimeFactory, outage_state
+) -> None:
+    """Expiry re-evaluates motion even without a further entity event."""
+    freezer.move_to(START)
+    await setup_entry(hass, make_entry())
+    await _arm(hass)
+    await set_state(hass, VACUUM, "cleaning")
+    if outage_state is None:
+        hass.states.async_remove(VACUUM)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    else:
+        await set_state(hass, VACUUM, outage_state)
+    await set_state(hass, MOTION, "on")
+    await advance(hass, freezer, 59)
+    assert _state(hass) == "armed_away"
+    await advance(hass, freezer, 1)
+    assert _state(hass) == "pending"
+
+
+@pytest.mark.parametrize("outage_seconds", [6, 65])
+async def test_vacuum_docked_return_keeps_grace(
+    hass: HomeAssistant, base_states, calls, freezer: FrozenDateTimeFactory, outage_seconds
+) -> None:
+    """Returning docked keeps the original deadline, including after expiry."""
+    freezer.move_to(START)
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    await set_state(hass, VACUUM, "cleaning")
+    await set_state(hass, VACUUM, "docked")
+    await advance(hass, freezer, 119)
+    await set_state(hass, VACUUM, "unavailable")
+    await advance(hass, freezer, outage_seconds)
+    await set_state(hass, VACUUM, "docked")
+    assert not entry.runtime_data.motion_suppressed()
+    assert "dock_grace" not in entry.runtime_data._timers
+
+
+async def test_vacuum_real_docking_after_outage(
+    hass: HomeAssistant, base_states, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(START)
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    await set_state(hass, VACUUM, "cleaning")
+    await advance(hass, freezer, 150)
+    await set_state(hass, VACUUM, "unavailable")
+    await advance(hass, freezer, 6)
+    await set_state(hass, VACUUM, "docked")
+    assert entry.runtime_data.motion_suppressed()
+    await advance(hass, freezer, 119)
+    assert entry.runtime_data.motion_suppressed()
+    await advance(hass, freezer, 1)
+    assert not entry.runtime_data.motion_suppressed()
+
+
+async def test_vacuum_hold_disabled(
+    hass: HomeAssistant, base_states, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(START)
+    entry = make_entry(vacuum_hold=0)
+    await setup_entry(hass, entry)
+    await _arm(hass)
+    await set_state(hass, VACUUM, "cleaning")
+    await set_state(hass, VACUUM, "unavailable")
+    await set_state(hass, MOTION, "on")
+    assert _state(hass) == "pending"
+    assert "vacuum_hold" not in entry.runtime_data._timers
+
+
+async def test_vacuum_unavailable_at_start(
+    hass: HomeAssistant, base_states, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(START)
+    await set_state(hass, VACUUM, "unavailable")
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    assert not entry.runtime_data.motion_suppressed()
+    assert "vacuum_hold" not in entry.runtime_data._timers
+
+
+async def test_camera_vacuum_hold(
+    hass: HomeAssistant, base_states, calls, service_events, freezer: FrozenDateTimeFactory
+) -> None:
+    """Detection stays off through a blip and is restored at hold expiry."""
+    freezer.move_to(START)
+    for entity in ("switch.cam_privacy", "switch.cam_record", "switch.cam_detect"):
+        hass.states.async_set(entity, "on")
+    entry = make_entry(extra_subentries=[CAMERA])
+    await setup_entry(hass, entry)
+    await _arm(hass)
+    await set_state(hass, VACUUM, "cleaning", {"is_docked": False})
+    service_events.clear()
+    await set_state(hass, VACUUM, "unavailable")
+    await advance(hass, freezer, 6)
+    assert entry.runtime_data._frigate_mode() == "detect_off"
+    assert "switch.cam_detect" not in _switched(service_events, "turn_on")
+    await advance(hass, freezer, 54)
+    assert entry.runtime_data._frigate_mode() == "all_on"
+    assert "switch.cam_detect" in _switched(service_events, "turn_on")

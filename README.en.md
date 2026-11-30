@@ -30,6 +30,8 @@ The integration is event driven: it only reacts to state changes of the configur
 
 ### Motion filter
 
+Short vacuum outages keep the last state for 60 s without restarting the docking grace time (0 = off).
+
 * Motion does not count while the vacuum cleans or returns, and for a configurable time after docking.
 * A **fault sensor** (e.g. the vacuum bridge fails) suppresses motion while it is on or unavailable. Technical notifications report the fault and every suppressed motion while armed.
 
@@ -146,7 +148,7 @@ The panel is used with the standard actions `alarm_control_panel.alarm_arm_away`
 | | Phone without a known state counts as | at home |
 | Door lock | Unlocking disarms, lock when armed | on, on |
 | Phone call | Acknowledge with key 1, wait before the next number, language, cool down | on, 50 s, like the messages, 180 s |
-| Motion filter | Grace time after docking, report suppressed motion | 120 s, on |
+| Motion filter | Grace time after docking, hold state during short outages, report suppressed motion | 120 s, 60 s, on |
 | Night door alarm | Switch off at, on days | 05:00, Mon–Fri |
 | Children and hints | Reset after unlocking, at night, hint duration | 10 min, 03:00, 30 s |
 

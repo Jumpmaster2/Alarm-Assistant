@@ -30,6 +30,8 @@ Die Integration arbeitet ereignisgesteuert: Sie reagiert nur auf Zustandswechsel
 
 ### Bewegungsfilter
 
+Bei kurzen Ausfällen gilt der letzte Saugroboterstatus noch 60 s weiter, ohne den Nachlauf nach dem Andocken neu zu starten (0 = aus).
+
 * Bewegung zählt nicht, solange der Saugroboter saugt oder zurückfährt, und eine einstellbare Zeit nach dem Andocken.
 * Ein **Fehler-Sensor** (z. B. Ausfall der Saugroboter-Anbindung) unterdrückt Bewegung, solange er an oder nicht verfügbar ist. Dazu gibt es technische Meldungen: beim Fehler und bei jeder unterdrückten Bewegung, solange scharf.
 
@@ -146,7 +148,7 @@ Die Zentrale wird mit den normalen Diensten `alarm_control_panel.alarm_arm_away`
 | | Handy ohne bekannten Zustand zählt als | zuhause |
 | Türschloss | Entriegeln schaltet unscharf, beim Scharfschalten abschließen | an, an |
 | Telefonanruf | Quittieren mit Taste 1, Warten bis zur nächsten Nummer, Sprache, Sperrzeit | an, 50 s, wie die Meldungen, 180 s |
-| Bewegungsfilter | Nachlauf nach dem Andocken, unterdrückte Bewegung melden | 120 s, an |
+| Bewegungsfilter | Nachlauf nach dem Andocken, Status halten bei kurzem Ausfall, unterdrückte Bewegung melden | 120 s, 60 s, an |
 | Nacht-Türalarm | Ausschalten um, an Tagen | 05:00, Mo–Fr |
 | Kinder und Hinweise | Zurücksetzen nach Entriegeln, nachts um, Hinweis-Dauer | 10 min, 03:00, 30 s |
 

@@ -131,14 +131,16 @@
           "vacuum_charging": "Ladesensor Saugroboter",
           "dock_grace": "Nachlauf nach dem Andocken",
           "fault_sensor": "Fehler-Sensor",
-          "notify_suppressed_motion": "Unterdrückte Bewegung melden"
+          "notify_suppressed_motion": "Unterdrückte Bewegung melden",
+          "vacuum_hold": "Status halten bei kurzem Ausfall"
         },
         "data_description": {
           "vacuum": "Bewegung zählt nicht, solange er saugt oder zurückfährt.",
           "vacuum_charging": "Wird für die Kamera-Regeln verwendet.",
           "fault_sensor": "Solange an (oder nicht verfügbar) zählt Bewegung nicht, z. B. wenn die Saugroboter-Anbindung ausfällt.",
           "notify_suppressed_motion": "Technische Meldung bei jeder Bewegung, solange scharf und der Fehler-Sensor an ist.",
-          "dock_grace": "So lange nach dem Andocken zählt Bewegung noch nicht (der Roboter fährt oft noch nach). Beispiel: 120 s."
+          "dock_grace": "So lange nach dem Andocken zählt Bewegung noch nicht (der Roboter fährt oft noch nach). Beispiel: 120 s.",
+          "vacuum_hold": "So lange gilt bei einem kurzen Ausfall des Saugroboters (nicht verfügbar) weiter sein letzter Zustand. Danach zählt er als nicht verfügbar. 0 = aus. Beispiel: 60 s."
         }
       },
       "reactions": {

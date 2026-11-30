@@ -6,6 +6,25 @@ INVALID = ("unavailable", "unknown")
 VACUUM_ACTIVE = ("cleaning", "returning")
 
 
+def effective_vacuum(
+    state: str | None,
+    changed_ago: float | None,
+    outage_ago: float | None,
+    last_valid_state: str | None,
+    last_valid_changed_ago: float | None,
+    hold: float,
+) -> tuple[str | None, float | None]:
+    """Keep a known vacuum state through a short outage and preserve its age."""
+    if hold <= 0 or last_valid_state is None:
+        return state, changed_ago
+    if state is None or state in INVALID:
+        if outage_ago is not None and outage_ago < hold:
+            return last_valid_state, last_valid_changed_ago
+    elif state == last_valid_state:
+        return state, last_valid_changed_ago
+    return state, changed_ago
+
+
 def fault_active(fault_state: str | None) -> bool:
     """The fault sensor reports a problem (or is gone)."""
     return fault_state is not None and (fault_state == "on" or fault_state in INVALID)
