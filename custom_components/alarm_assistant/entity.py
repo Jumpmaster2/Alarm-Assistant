@@ -13,6 +13,11 @@ from .const import DOMAIN, NAME
 from .engine import AlarmEngine
 
 
+def device_info_kwargs(info: DeviceInfo) -> dict:
+    """Convert device info to registry keyword arguments across HA versions."""
+    return info.as_dict() if hasattr(info, "as_dict") else dict(info)
+
+
 def global_device_info(entry_id: str) -> DeviceInfo:
     """Device of the integration as a whole."""
     return DeviceInfo(

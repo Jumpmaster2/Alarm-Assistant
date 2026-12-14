@@ -9,7 +9,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, PLATFORMS, STORAGE_VERSION
 from .engine import AlarmConfigEntry, AlarmEngine
-from .entity import global_device_info
+from .entity import device_info_kwargs, global_device_info
 from .panel import async_register_panel, async_unregister_panel
 from .websocket import async_register_websocket
 
@@ -18,7 +18,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmConfigEntry) -> boo
     """Set up the integration from a config entry."""
     engine = AlarmEngine(hass, entry)
     device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **global_device_info(entry.entry_id)
+        config_entry_id=entry.entry_id, **device_info_kwargs(global_device_info(entry.entry_id))
     )
     engine.global_device_id = device.id
     await engine.async_setup()
