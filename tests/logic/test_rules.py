@@ -7,6 +7,7 @@ from logic.auto_arm import (
     AutoArmState,
     away_by_persons,
     away_by_wifi,
+    basic_ok,
     may_arm,
     may_warn,
     seconds_until_ready,
@@ -107,6 +108,15 @@ def test_seconds_until_ready() -> None:
     assert seconds_until_ready(_state(), SETTINGS) == 0
     assert seconds_until_ready(_state(quiet_for=None), SETTINGS) is None
     assert seconds_until_ready(_state(kids_home=True), SETTINGS) is None
+
+
+def test_skipped_blocks_all_auto_arm_steps() -> None:
+    assert _state().skipped is False
+    state = _state(skipped=True, quiet_for=10000)
+    assert not basic_ok(state, SETTINGS)
+    assert not may_warn(state, SETTINGS)
+    assert not may_arm(state, SETTINGS)
+    assert seconds_until_ready(state, SETTINGS) is None
 
 
 # ---------------------------------------------------------------- call chain
