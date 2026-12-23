@@ -1,1 +1,3 @@
 pytest-homeassistant-custom-component
+# newer versions no longer fit the test fixtures above
+habluetooth<8
