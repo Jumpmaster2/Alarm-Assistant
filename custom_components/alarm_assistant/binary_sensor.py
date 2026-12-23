@@ -54,7 +54,10 @@ async def async_setup_entry(
                 "auto_arm_warning",
                 None,
                 lambda e: e.prewarn_until is not None,
-                lambda e: {"arms_at": e.prewarn_until.isoformat() if e.prewarn_until else None},
+                lambda e: {
+                    "arms_at": e.prewarn_until.isoformat() if e.prewarn_until else None,
+                    "skipped": e.auto_arm_skipped,
+                },
             ),
         ]
     )

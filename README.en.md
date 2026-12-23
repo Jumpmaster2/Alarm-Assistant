@@ -48,6 +48,7 @@ Short vacuum outages keep the last state for 60 s without restarting the docking
 * Presence by **persons** (sub item "Person"): every person has the Wi-Fi sensor of their phone. While the phone is connected to a home network the person is at home; each person gets a presence sensor. Alternatively Home Assistant persons (`person.*`). A phone (or person) without a known state, e.g. switched off or with an empty battery, counts as at home by default; see "Phone without a known state counts as".
 * When nobody is at home (for a minimum time), there was no motion for a while and "children alone at home" is off, a warning is sent. If everything is still true afterwards and there was no motion, the panel is armed. After disarming it waits before checking again.
 * Can be switched off with the switch **Automatic arming**.
+* In the HA Companion App, the warning has a **Not this time** button. It skips this automatic arming only; the switch stays on. This survives restarts until someone has definitely been home and everyone leaves again. An unknown phone state does not reset the skip. Manual arming or operating the automatic arming switch also resets it; the children switch and disarming do not. Ended warnings are removed from the app; old buttons never disarm the alarm.
 
 ### Door lock and children
 
@@ -168,7 +169,7 @@ Only values that differ from the default are stored; if a default changes in a n
 | "Cannot arm" | The named sensor is open and must not be. For windows switch on "Ignore when open at arming", for doors use an exit delay. |
 | No alarm sound | Speakers/sirens set? With Alexa: devices of the Alexa Devices integration chosen and the sound name correct? Use the test alarm. |
 | No call | Check Repairs (`hassio.addon_stdin` missing = no Supervisor), the slug of the ha-sip add-on and the numbers, look at the add-on log. |
-| Automatic arming does not work | Switch "Automatic arming" on? "Children alone at home" off? Home network written exactly like the Wi-Fi sensor shows it? A phone without a state counts as at home. The warning comes only after the quiet time without motion. |
+| Automatic arming does not work | Switch "Automatic arming" on? "Children alone at home" off? Home network written exactly like the Wi-Fi sensor shows it? A phone without a state counts as at home. The warning comes only after the quiet time without motion. After "Not this time", automatic arming stays paused (`skipped` attribute on the warning sensor) until someone has definitely been home; alternatively operate the automatic arming switch or arm manually. |
 | Disarmed when the lock reconnects | Ignored since 0.4.6. If it still happens please open an issue with a debug log. |
 | Entity missing | Functions that are not set up have no entities (e.g. the automatic arming switch needs a home network and a phone). |
 

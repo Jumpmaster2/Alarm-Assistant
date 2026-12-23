@@ -55,6 +55,7 @@ class AutoArmState:
     away_for: float | None
     kids_home: bool
     quiet_for: float | None
+    skipped: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ def basic_ok(state: AutoArmState, settings: AutoArmSettings) -> bool:
     """Everything except the motion time."""
     return (
         state.enabled
+        and not state.skipped
         and state.disarmed
         and not state.kids_home
         and state.away_for is not None
@@ -99,6 +101,7 @@ def seconds_until_ready(state: AutoArmState, settings: AutoArmSettings) -> float
     """When the warning could start if nothing changes (None: not foreseeable)."""
     if (
         not state.enabled
+        or state.skipped
         or not state.disarmed
         or state.kids_home
         or state.away_for is None

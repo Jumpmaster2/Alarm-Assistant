@@ -48,6 +48,7 @@ Bei kurzen Ausfällen gilt der letzte Saugroboterstatus noch 60 s weiter, ohne d
 * Anwesenheit über **Personen** (Unterpunkt "Person"): Jede Person hat den WLAN-Sensor ihres Handys. Ist das Handy mit einem Heim-WLAN verbunden, ist die Person zuhause; dafür gibt es je Person einen Anwesenheitssensor. Alternativ HA-Personen (`person.*`). Ein Handy (oder eine Person) ohne bekannten Zustand, z. B. ausgeschaltet oder mit leerem Akku, zählt standardmäßig als zuhause; einstellbar unter "Handy ohne bekannten Zustand zählt als".
 * Ist niemand zuhause (seit einer Mindestzeit), war eine Weile keine Bewegung und ist "Kinder alleine zuhause" aus, kommt eine Vorwarnung. Ist danach immer noch alles erfüllt und keine Bewegung gewesen, wird scharf geschaltet. Nach einem Unscharfschalten wird erst nach einer Wartezeit wieder geprüft.
 * Abschaltbar über den Schalter **Automatisch scharf**.
+* Die Vorwarnung hat in der HA-Companion-App den Knopf **Diesmal nicht**. Er überspringt nur diese automatische Aktivierung; der Schalter bleibt an. Das gilt auch nach Neustarts, bis jemand sicher zuhause war und danach alle wieder weg sind. Ein unbekannter Handy-Zustand hebt das Überspringen nicht auf. Manuelles Scharfschalten oder Betätigen des Automatik-Schalters hebt es ebenfalls auf, der Kinder-Schalter und Unscharfschalten nicht. Beendete Vorwarnungen werden aus der App entfernt; alte Knöpfe schalten niemals unscharf.
 
 ### Türschloss und Kinder
 
@@ -168,7 +169,7 @@ Nur Werte, die vom Standard abweichen, werden gespeichert; ändert sich ein Stan
 | "Scharfschalten nicht möglich" | Der genannte Sensor ist offen und darf es nicht sein. Für Fenster "Beim Scharfschalten offen = ignorieren" einschalten, für Türen eine Ausgangsverzögerung nutzen. |
 | Kein Alarmton | Lautsprecher/Sirenen eingetragen? Bei Alexa: Geräte der Integration Alexa Devices gewählt und Sound-Name korrekt? Testalarm nutzen. |
 | Kein Anruf | Reparaturen prüfen (`hassio.addon_stdin` fehlt = kein Supervisor), Slug des ha-sip-Add-ons und Nummern prüfen, Log des Add-ons ansehen. |
-| Automatisch scharf greift nicht | Schalter "Automatisch scharf" an? "Kinder alleine zuhause" aus? Heim-WLAN genau wie im WLAN-Sensor geschrieben? Ein Handy ohne Zustand zählt als zuhause. Die Vorwarnung kommt erst nach der Ruhezeit ohne Bewegung. |
+| Automatisch scharf greift nicht | Schalter "Automatisch scharf" an? "Kinder alleine zuhause" aus? Heim-WLAN genau wie im WLAN-Sensor geschrieben? Ein Handy ohne Zustand zählt als zuhause. Die Vorwarnung kommt erst nach der Ruhezeit ohne Bewegung. Nach "Diesmal nicht" bleibt die Automatik pausiert (Attribut `skipped` am Vorwarnsensor), bis jemand sicher zuhause war; alternativ Automatik-Schalter betätigen oder manuell scharf schalten. |
 | Unscharf beim Wiederverbinden des Schlosses | Wird seit 0.4.6 ignoriert. Tritt es trotzdem auf, bitte ein Issue mit Debug-Log öffnen. |
 | Entität fehlt | Funktionen ohne Einrichtung haben keine Entitäten (z. B. Schalter Automatisch scharf erst mit Heim-WLAN und Handy). |
 

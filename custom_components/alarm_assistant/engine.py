@@ -8,6 +8,7 @@ time, automatic arming, daily resets).
 from __future__ import annotations
 
 import asyncio
+import secrets
 from collections.abc import Callable, Coroutine, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
@@ -292,6 +293,10 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         self.last_motion: datetime | None = None
         self.motion_active = False
         self.prewarn_until: datetime | None = None
+        self.auto_arm_skipped = False
+        self._prewarn_action: str | None = None
+        self._prewarn_prefix = f"{DOMAIN}_{entry.entry_id}_skip_"
+        self._prewarn_tag = f"{DOMAIN}_{entry.entry_id}_prewarn"
         # door lock: when we last sent "lock" and whether we already retried
         self.lock_sent: datetime | None = None
         self.lock_retried = False
@@ -448,6 +453,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         elif self.last_motion is None:
             self.last_motion = self._motion_last_changed()
         self.away_since = self._initial_away_since() if self._away_now() else None
+        self._reset_skip_if_home()
         self._register_listeners()
         self._schedule_daily(now)
         self._schedule_dock_grace()
@@ -456,6 +462,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
     async def _async_started(self, _hass: HomeAssistant) -> None:
         """Home Assistant runs: check entities, start the time based parts."""
         self._check_missing()
+        self._reset_skip_if_home()
         now = dt_util.utcnow()
         self._check_unavailable(now)
         self._auto_arm_check(now)
@@ -475,6 +482,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         self.last_triggered = _to_datetime(stored.get("last_triggered"))
         self.disarmed_since = _to_datetime(stored.get("disarmed_since"))
         self.auto_arm_enabled = bool(stored.get("auto_arm", True))
+        self.auto_arm_skipped = bool(stored.get("auto_arm_skipped", False))
         self.kids_home = bool(stored.get("kids_home", False))
         self.night_door = bool(stored.get("night_door", False))
         self.night_changed = _to_datetime(stored.get("night_changed"))
@@ -492,6 +500,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             "last_triggered": _iso(self.last_triggered),
             "disarmed_since": _iso(self.disarmed_since),
             "auto_arm": self.auto_arm_enabled,
+            "auto_arm_skipped": self.auto_arm_skipped,
             "kids_home": self.kids_home,
             "night_door": self.night_door,
             "night_changed": _iso(self.night_changed),
@@ -579,6 +588,9 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             self._unsubs.append(async_track_state_change_event(self.hass, ids, handler))
 
     def _register_listeners(self) -> None:
+        self._unsubs.append(
+            self.hass.bus.async_listen("mobile_app_notification_action", self._on_prewarn_action)
+        )
         sensor_inputs = {s.conf.entity_id for s in self.sensors.values()}
         sensor_inputs |= {s.condition for s in self.sensors.values() if s.condition}
         sensor_inputs |= {self.opt(CONF_VACUUM), self.opt(CONF_FAULT_SENSOR)}
@@ -1039,6 +1051,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             self.test = None
             return check
         self._cancel_prewarn()
+        self.auto_arm_skipped = False
         self.bypassed = list(check.bypassed)
         self.trip_names = []
         self.disarmed_since = None
@@ -1410,16 +1423,23 @@ class AlarmEngine(DataUpdateCoordinator[None]):
 
     # ------------------------------------------------------------------ automatic arming
 
-    def _away_now(self) -> bool:
+    def _away_now(self, unknown_home: bool | None = None) -> bool:
+        if unknown_home is None:
+            unknown_home = self.unknown_home
         if self.opt(CONF_PRESENCE_MODE) == aa.MODE_PERSONS:
             return aa.away_by_persons(
-                (self._value(p) for p in self.opt_list(CONF_PERSONS)), self.unknown_home
+                (self._value(p) for p in self.opt_list(CONF_PERSONS)), unknown_home
             )
         return aa.away_by_wifi(
             (self._value(s) for s in self.wifi_sensors()),
             self.opt_list(CONF_HOME_NETWORKS),
-            self.unknown_home,
+            unknown_home,
         )
+
+    def _reset_skip_if_home(self) -> None:
+        if self.auto_arm_skipped and not self._away_now(unknown_home=False):
+            self.auto_arm_skipped = False
+            self._changed()
 
     def _initial_away_since(self) -> datetime:
         entities = (
@@ -1433,6 +1453,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
     @callback
     def _on_presence(self, event: Event[EventStateChangedData]) -> None:
         now = dt_util.utcnow()
+        self._reset_skip_if_home()
         away = self._away_now()
         if away and self.away_since is None:
             self.away_since = now
@@ -1458,6 +1479,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             away_for=seconds(self.away_since),
             kids_home=self.kids_home,
             quiet_for=quiet,
+            skipped=self.auto_arm_skipped,
         )
 
     @property
@@ -1470,20 +1492,34 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         )
 
     def _auto_arm_check(self, now: datetime) -> None:
-        if self.prewarn_until is not None:
-            return  # the warning runs, decided at its end
         state = self.auto_arm_state(now)
         settings = self.auto_arm_settings
+        if self.prewarn_until is not None:
+            if aa.may_warn(state, settings):
+                return
+            self._cancel_prewarn()
+            self._changed()
         if aa.may_warn(state, settings):
             minutes = round(settings.prewarn / 60)
             self.prewarn_until = now + timedelta(seconds=settings.prewarn)
+            self._prewarn_action = self._prewarn_prefix + secrets.token_hex(16)
             self._cancel("auto_arm_check")
             self._log("log_prewarn", minutes=minutes)
-            self._notify(
-                self.opt_list(CONF_NOTIFY),
-                self.t("title_prewarn"),
-                self.t("push_prewarn", minutes=minutes),
-            )
+            for target in self.opt_list(CONF_NOTIFY):
+                data = None
+                if self._mobile_target(target):
+                    data = {
+                        "tag": self._prewarn_tag,
+                        "actions": [
+                            {"action": self._prewarn_action, "title": self.t("action_skip")}
+                        ],
+                    }
+                self._notify(
+                    [target],
+                    self.t("title_prewarn"),
+                    self.t("push_prewarn", minutes=minutes),
+                    data=data,
+                )
             self._schedule("prewarn", self.prewarn_until, self._prewarn_over)
             self._changed()
             return
@@ -1496,17 +1532,56 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             self._cancel("auto_arm_check")
 
     def _prewarn_over(self, now: datetime) -> None:
-        self.prewarn_until = None
+        self._cancel_prewarn()
         if aa.may_arm(self.auto_arm_state(now), self.auto_arm_settings):
             self.arm(automatic=True)
         self._changed()
         self._auto_arm_check(now)
 
     def _cancel_prewarn(self) -> None:
+        if self.prewarn_until is not None:
+            self._notify(
+                [t for t in self.opt_list(CONF_NOTIFY) if self._mobile_target(t)],
+                "",
+                "clear_notification",
+                data={"tag": self._prewarn_tag},
+            )
         self.prewarn_until = None
+        self._prewarn_action = None
         self._cancel("prewarn")
 
+    @staticmethod
+    def _mobile_target(target: str) -> bool:
+        return target.removeprefix("notify.").startswith("mobile_app_")
+
+    @callback
+    def _on_prewarn_action(self, event: Event) -> None:
+        action = event.data.get("action")
+        if not isinstance(action, str) or not action.startswith(self._prewarn_prefix):
+            return
+        if self.auto_arm_skipped:
+            return
+        if (
+            action != self._prewarn_action
+            or self.prewarn_until is None
+            or dt_util.utcnow() >= self.prewarn_until
+            or self.state != sm.DISARMED
+        ):
+            self._notify(
+                self.opt_list(CONF_NOTIFY), self.t("title_skip_late"), self.t("push_skip_late")
+            )
+            return
+        self._cancel_prewarn()
+        self.auto_arm_skipped = True
+        self._cancel("auto_arm_check")
+        self._changed()
+        self._log("log_auto_skip")
+        self._notify(
+            self.opt_list(CONF_NOTIFY), self.t("title_auto_skip"), self.t("push_auto_skip")
+        )
+
     async def async_set_auto_arm(self, enabled: bool) -> None:
+        self.auto_arm_skipped = False
         self.auto_arm_enabled = enabled
         if not enabled:
             self._cancel_prewarn()
@@ -1996,6 +2071,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             "live_mode": self.live_mode,
             "auto_arm": {
                 "enabled": self.auto_arm_enabled,
+                "skipped": self.auto_arm_skipped,
                 "configured": self.auto_arm_configured,
                 "state": self.auto_arm_state(now).__dict__,
                 "prewarn_until": _iso(self.prewarn_until),

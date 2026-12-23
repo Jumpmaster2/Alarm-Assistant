@@ -48,6 +48,23 @@ _TEXTS: dict[str, dict[str, str]] = {
         "en": "Nobody is at home. The alarm will arm automatically in {minutes} minutes "
         'unless "children alone at home" is switched on.',
     },
+    "action_skip": {"de": "Diesmal nicht", "en": "Not this time"},
+    "title_auto_skip": {"de": "Alarmanlage bleibt aus", "en": "Alarm stays disarmed"},
+    "push_auto_skip": {
+        "de": "Diesmal wird nicht automatisch aktiviert. Die Automatik greift wieder, sobald "
+        "jemand zuhause war und danach alle weg sind.",
+        "en": "The alarm will not arm automatically this time. Automatic arming resumes once "
+        "someone has been home and everyone leaves again.",
+    },
+    "title_skip_late": {"de": "Vorwarnung beendet", "en": "Warning ended"},
+    "push_skip_late": {
+        "de": "Zu spät: Diese Vorwarnung läuft nicht mehr.",
+        "en": "Too late: this warning is no longer running.",
+    },
+    "log_auto_skip": {
+        "de": "Automatisches Scharfschalten diesmal übersprungen",
+        "en": "Automatic arming skipped this time",
+    },
     "title_fault": {"de": "Bewegungsmelder unterdrückt", "en": "Motion suppressed"},
     "push_fault": {
         "de": "{sensor} meldet einen Fehler. Bewegungsmelder zählen nicht, solange er aktiv ist.",
