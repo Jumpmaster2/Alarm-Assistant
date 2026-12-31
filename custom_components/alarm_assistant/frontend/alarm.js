@@ -26,7 +26,16 @@ export class AlarmAssistantAlarm extends HTMLElement {
     this._render();
   }
   get hass() { return this._hass; }
-  connectedCallback() { if (this._hass) { this._load(); this._render(); } }
+  connectedCallback() {
+    for (const name of ["panel", "narrow", "route", "hass"]) {
+      if (Object.prototype.hasOwnProperty.call(this, name)) {
+        const value = this[name];
+        delete this[name];
+        this[name] = value;
+      }
+    }
+    if (this._hass && !this._loading) { this._load(); this._render(); }
+  }
   disconnectedCallback() {
     this._generation = (this._generation || 0) + 1;
     this._cards.clear(); this.shadowRoot.querySelector('#cameras').replaceChildren();

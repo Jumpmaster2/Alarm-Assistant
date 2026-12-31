@@ -635,6 +635,16 @@ class AlarmAssistantPanel extends HTMLElement {
     this.shadowRoot.addEventListener("keydown", (ev) => this._onKey(ev));
   }
 
+  connectedCallback() {
+    for (const name of ["panel", "narrow", "route", "hass"]) {
+      if (Object.prototype.hasOwnProperty.call(this, name)) {
+        const value = this[name];
+        delete this[name];
+        this[name] = value;
+      }
+    }
+  }
+
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
