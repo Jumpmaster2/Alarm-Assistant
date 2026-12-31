@@ -115,7 +115,9 @@ export class AlarmAssistantAlarm extends HTMLElement {
       }
       const select = this._hass.states[camera.ptz_select];
       const presets = camera.ptz_page_presets?.length ? camera.ptz_page_presets : select?.attributes.options || [];
-      const buttons = presets.map(option => this._button('preset', option, 'camera-control', disabled || !available(select) || !select.attributes.options?.includes(option), `data-camera="${index}" data-option="${esc(option)}" class="${select?.state === option ? 'active' : ''}" aria-pressed="${select?.state === option}"`)).join('');
+      // Many cameras never report the preset (state unknown): then mark the last one chosen here.
+      const current = available(select) ? select.state : slot.preset;
+      const buttons = presets.map(option => this._button('preset', option, 'camera-control', disabled || !select || select.state === 'unavailable' || !select.attributes.options?.includes(option), `data-camera="${index}" data-option="${esc(option)}" class="${current === option ? 'active' : ''}" aria-pressed="${current === option}"`)).join('');
       const target = slot.node.querySelector('.presets'); if (slot.presetsHTML !== buttons) { target.innerHTML = buttons; slot.presetsHTML = buttons; }
     }
   }
@@ -142,6 +144,7 @@ export class AlarmAssistantAlarm extends HTMLElement {
       if (action === 'preset') { domain = 'select'; service = 'select_option'; data = {entity_id:this._data.cameras[Number(index)].ptz_select,option}; }
       if (!this._hass.states[data.entity_id] || this._hass.states[data.entity_id].state === 'unavailable') throw new Error(this._t.unavailable);
       await this._hass.callService(domain, service, data);
+      if (action === 'preset') { const slot = this._cards.get(Number(index)); if (slot) slot.preset = option; }
       if (action === 'false_alarm') this._confirm = false;
       if (action === 'arm') { const field = this.shadowRoot.querySelector('#code'); if (field) field.value = ''; }
     } catch (error) { this._error = error.message || String(error); }

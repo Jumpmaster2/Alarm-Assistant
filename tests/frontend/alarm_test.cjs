@@ -56,6 +56,16 @@ const path = require('node:path');
     await page.waitForTimeout(650);
     await app.locator('button[data-action="arm"]').click();
     await app.getByText('Ausgangsverzögerung läuft',{exact:true}).waitFor();
+    // A camera that never reports its preset must stay controllable.
+    await page.selectOption('#scenario','alarm');
+    await page.evaluate(()=>{const h=window.preview.hass;h.states['select.example']={state:'unknown',attributes:h.states['select.example'].attributes};
+      const call=h.callService;h.callService=async(d,s,data)=>{if(s!=='select_option')return call(d,s,data);window.serviceCalls.push({domain:d,service:s,data});};window.preview.update();});
+    await page.waitForTimeout(650);
+    await app.locator('button[data-option="Entrance"]').click();
+    await app.locator('button[data-option="Entrance"][aria-pressed="true"]').waitFor();
+    assert.equal(await page.evaluate(()=>window.serviceCalls.at(-1).data.option),'Entrance');
+    await page.evaluate(()=>{window.preview.hass.states['select.example'].state='unavailable';window.preview.update();});
+    assert.equal(await app.locator('button[data-option="Entrance"]').isDisabled(),true);
     await page.setViewportSize({width:1000,height:800});
     await page.selectOption('#scenario','alarm');
     assert.equal(await app.locator('.grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
