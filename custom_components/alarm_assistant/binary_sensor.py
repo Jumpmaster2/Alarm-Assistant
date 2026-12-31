@@ -30,6 +30,24 @@ async def async_setup_entry(
     async_add_entities(
         [
             EngineBinarySensor(
+                engine,
+                "alarm_open",
+                None,
+                lambda e: e.alarm_open,
+                lambda e: {
+                    "triggered_at": e.snapshot["triggered_at"]
+                    if e.snapshot_valid
+                    else (e.last_triggered.isoformat() if e.last_triggered else None),
+                    "cause": e.snapshot["cause"] if e.snapshot_valid else e.last_cause,
+                    "restoring": e.restoring,
+                    "police_running": e.police_running,
+                    "police_failed": e.police_failed,
+                },
+            ),
+            EngineBinarySensor(
+                engine, "false_alarm_question", None, lambda e: e.false_alarm_question
+            ),
+            EngineBinarySensor(
                 engine, "motion", BinarySensorDeviceClass.MOTION, lambda e: e.motion_active
             ),
             EngineBinarySensor(

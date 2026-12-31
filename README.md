@@ -206,3 +206,19 @@ Die Tests mit Home Assistant laufen unter Linux. Vor jeder Veröffentlichung pr�
 ## Lizenz
 
 MIT
+
+## Alarmseite und Fehlalarm (0.9.0)
+
+Die integrierte Alarmseite liegt unter `/alarm-assistant-alarm`. Der Knopf **Alarmseite** in der Übersicht öffnet sie auch ohne Alarm. Sie benötigt Administratorrechte wie das vorhandene Panel und erscheint nicht zusätzlich in der Seitenleiste. Ein leeres `alarm_link` (Standard) verlinkt mobile Alarmmeldungen auf diese Seite; ein eigener relativer Pfad überschreibt das Ziel. Mobile Alarmmeldungen werden mit hoher Priorität verschickt.
+
+Je Kamera kann **Kamerabild für die Alarmseite** eine Kamera-Entität auswählen. Das Livebild nutzt die HA-Karte `picture-entity`, auch in der Companion-App. Bei Privatsphäre oder fehlender Kamera erscheint ein Platzhalter. **Positionen auf der Alarmseite** legt die Reihenfolge der PTZ-Knöpfe fest; leer zeigt alle Optionen. Unter Reaktionen/Polizei stehen **Notrufnummern** als Liste `Name|Nummer` (Standard Deutsch: `Polizei 110|110`, Englisch: `Emergency 112|112`). Erlaubt sind 3–20 Zeichen: optionales `+`, Ziffern, Leerzeichen, `-`, `/`. Ein Anrufknopf öffnet die Telefon-App; den Anruf bestätigt man dort selbst.
+
+Die Seite zeigt Alarmzeit und Ursache, den Verlauf der Polizeiansage und das Zurücksetzen nach bestätigtem Fehlalarm. Währenddessen sind Aktionen gesperrt. Die Rückfrage zum erneuten Scharfschalten kommt vom Server und bleibt nach Neuladen und auf anderen Geräten erhalten; bei Bedarf wird der Scharfschaltcode abgefragt. Fehler und Verbindungsverlust werden auf der Seite angezeigt. Der lesende WebSocket-Befehl `alarm_assistant/alarm_page` liefert registrierte Entity-IDs und Seiteneinstellungen, keine Codes oder Anrufziele.
+
+Frontend-Vorschau ohne HA: `python3 -m http.server 8000`, dann `/tests/frontend/alarm_preview.html` öffnen. Sie enthält neutrale Szenarien für Alarm, Ablauf, Rückfrage, fehlende Kamera, Privatsphäre und Verbindungsverlust.
+
+„Fehlalarm“ beendet den Alarm ohne Code und stellt die gespeicherten Lichtzustände, Schalter, Rollopositionen und Lautstärken vor dem Alarm wieder her. Der erste Snapshot bleibt auch nach Unscharfschalten, Türschloss-Entschärfung und Neustart erhalten, höchstens 12 Stunden und bis zum nächsten Scharfschalten aus dem unscharfen Zustand. Nicht erreichbare Ziele werden in der Meldung genannt. Der Knopf wirkt nur bei einem laufenden Alarm, einer Eintrittsverzögerung oder einem gültigen Snapshot.
+
+„Alarm offen“ zeigt den offenen Alarm mit Ursache, Zeitpunkt und Wiederherstellungsstatus. Nach Fehlalarm ist „Fehlalarm Rückfrage“ bis zum erfolgreichen Scharfschalten, „Anlage aus lassen“ oder für 30 Minuten aktiv. Eine konfigurierte automatische Scharfschaltung wird wie bei „Diesmal nicht“ ausgesetzt, bis zur Rückkehr, manuellem Scharfschalten oder Betätigen des Automatikschalters.
+
+Mit konfigurierten Sprachzielen erscheint „Ansage Polizei informiert“. Ziele, Player, Lautstärke, Text und 1–5 Wiederholungen sind unter Reaktionen einstellbar. Der Knopf informiert keine Polizei, sondern spricht nur den Text. Danach kehrt die Lautstärke zum Stand vor dem Alarm zurück, andernfalls zum Stand vor der Ansage.

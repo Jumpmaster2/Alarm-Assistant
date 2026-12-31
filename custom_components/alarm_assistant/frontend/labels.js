@@ -18,6 +18,10 @@ export const LABELS = {
    "Technische Benachrichtigungen",
    "Fehler des Bewegungsfilters und unterdrückte Bewegung."
   ],
+  "alarm_link": [
+   "Alarmseite (relativer Pfad)",
+   "Leer: /alarm-assistant-alarm (integrierte Alarmseite). Ein eigener relativer Pfad überschreibt das Ziel."
+  ],
   "entry_delay": [
    "Eingangsverzögerung",
    "Zeit zum Entschärfen, nachdem ein verzögerter Sensor (Tür, Bewegung) ausgelöst hat."
@@ -105,6 +109,30 @@ export const LABELS = {
   "text_pending": [
    "Text bei Eingangsverzögerung",
    "Leer = Standardtext."
+  ],
+  "police_announce_entities": [
+   "Sprachziele für Polizeiansage",
+   ""
+  ],
+  "police_players": [
+   "Player für Polizeiansage",
+   ""
+  ],
+  "police_volume": [
+   "Lautstärke Polizeiansage",
+   ""
+  ],
+  "police_text": [
+   "Text Polizeiansage",
+   ""
+  ],
+  "police_repeat": [
+   "Wiederholungen Polizeiansage",
+   ""
+  ],
+  "police_numbers": [
+   "Notrufnummern",
+   "Je Eintrag Name|Nummer. Leer: Polizei 110|110. Nummer: optional +, Ziffern, Leerzeichen, - oder /; 3 bis 20 Zeichen."
   ],
   "volume_players": [
    "Lautsprecher für Lautstärke",
@@ -394,6 +422,14 @@ export const LABELS = {
    "Push mit Bild, wenn scharf",
    "Push mit Bild, wenn die Kamera eine Person erkennt und die Anlage nicht unscharf ist."
   ],
+  "camera_entity": [
+   "Kamerabild für die Alarmseite",
+   "Optional. Livebild über die Home-Assistant-Karte."
+  ],
+  "ptz_page_presets": [
+   "Positionen auf der Alarmseite",
+   "Positionen als Textliste in dieser Reihenfolge. Leer: alle Positionen der Auswahl."
+  ],
   "wifi_sensor": [
    "WLAN-Sensor des Handys",
    "Zeigt den Namen des verbundenen WLANs (Companion App)."
@@ -447,6 +483,10 @@ export const LABELS = {
   "notify_admin_services": [
    "Technical notifications",
    "Faults of the motion filter and suppressed motion."
+  ],
+  "alarm_link": [
+   "Alarm page (relative path)",
+   "Empty: /alarm-assistant-alarm (integrated alarm page). A custom relative path overrides it."
   ],
   "entry_delay": [
    "Entry delay",
@@ -535,6 +575,30 @@ export const LABELS = {
   "text_pending": [
    "Text at entry delay",
    "Empty = standard text."
+  ],
+  "police_announce_entities": [
+   "Police announcement targets",
+   ""
+  ],
+  "police_players": [
+   "Police announcement players",
+   ""
+  ],
+  "police_volume": [
+   "Police announcement volume",
+   ""
+  ],
+  "police_text": [
+   "Police announcement text",
+   ""
+  ],
+  "police_repeat": [
+   "Police announcement repetitions",
+   ""
+  ],
+  "police_numbers": [
+   "Emergency numbers",
+   "One Name|Number per entry. Empty: Emergency 112|112. Number: optional +, digits, spaces, - or /; 3 to 20 characters."
   ],
   "volume_players": [
    "Speakers for volume",
@@ -823,6 +887,14 @@ export const LABELS = {
   "person_push": [
    "Push with picture while armed",
    "Push with picture when the camera detects a person and the panel is not disarmed."
+  ],
+  "camera_entity": [
+   "Camera image for the alarm page",
+   "Optional. Live view using the Home Assistant card."
+  ],
+  "ptz_page_presets": [
+   "Positions on the alarm page",
+   "Text list of positions in display order. Empty: all select options."
   ],
   "wifi_sensor": [
    "Wi-Fi sensor of the phone",

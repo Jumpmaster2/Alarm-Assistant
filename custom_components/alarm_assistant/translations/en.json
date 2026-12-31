@@ -7,13 +7,15 @@
           "language": "Language of messages",
           "notify_services": "Push notifications",
           "notify_alarm_services": "Additional alarm notifications",
-          "notify_admin_services": "Technical notifications"
+          "notify_admin_services": "Technical notifications",
+          "alarm_link": "Alarm page (relative path)"
         },
         "data_description": {
           "language": "Auto follows Home Assistant.",
           "notify_services": "Phones that get all messages (alarm, arming, warnings).",
           "notify_alarm_services": "Only get the alarm itself (e.g. Pushover).",
-          "notify_admin_services": "Faults of the motion filter and suppressed motion."
+          "notify_admin_services": "Faults of the motion filter and suppressed motion.",
+          "alarm_link": "Empty: /alarm-assistant-alarm (integrated alarm page). A custom relative path overrides it."
         },
         "description": "Who gets which messages. Everything else (sensors, reactions, call, presence, cameras) is set up afterwards on the page Alarm Assistant in the sidebar."
       },
@@ -60,7 +62,9 @@
     },
     "error": {
       "code_invalid": "The code must have 4 to 10 digits (only numbers, the alarm panel shows a number pad).",
-      "code_mismatch": "The two codes do not match. Please enter the same code twice."
+      "code_mismatch": "The two codes do not match. Please enter the same code twice.",
+      "invalid_alarm_link": "Enter a relative path starting with exactly one /.",
+      "invalid_police_number": "Enter Name|Number; number must be 3 to 20 characters using only +, digits, spaces, - or /."
     }
   },
   "options": {
@@ -85,13 +89,15 @@
           "language": "Language of messages",
           "notify_services": "Push notifications",
           "notify_alarm_services": "Additional alarm notifications",
-          "notify_admin_services": "Technical notifications"
+          "notify_admin_services": "Technical notifications",
+          "alarm_link": "Alarm page (relative path)"
         },
         "data_description": {
           "language": "Auto follows Home Assistant.",
           "notify_services": "Phones that get all messages (alarm, arming, warnings).",
           "notify_alarm_services": "Only get the alarm itself (e.g. Pushover).",
-          "notify_admin_services": "Faults of the motion filter and suppressed motion."
+          "notify_admin_services": "Faults of the motion filter and suppressed motion.",
+          "alarm_link": "Empty: /alarm-assistant-alarm (integrated alarm page). A custom relative path overrides it."
         }
       },
       "alarm": {
@@ -152,12 +158,19 @@
             "data": {
               "announce_entities": "Announcement targets",
               "text_triggered": "Text on alarm",
-              "text_pending": "Text at entry delay"
+              "text_pending": "Text at entry delay",
+              "police_announce_entities": "Police announcement targets",
+              "police_players": "Police announcement players",
+              "police_volume": "Police announcement volume",
+              "police_text": "Police announcement text",
+              "police_repeat": "Police announcement repetitions",
+              "police_numbers": "Emergency numbers"
             },
             "data_description": {
               "announce_entities": "Notify entities (e.g. Alexa announcement on all devices).",
               "text_triggered": "Empty = standard text.",
-              "text_pending": "Empty = standard text."
+              "text_pending": "Empty = standard text.",
+              "police_numbers": "One Name|Number per entry. Empty: Emergency 112|112. Number: optional +, digits, spaces, - or /; 3 to 20 characters."
             }
           },
           "siren": {
@@ -350,7 +363,9 @@
       "persons_required": "For the mode 'Persons' choose at least one person, or choose 'Wi-Fi of the phones'.",
       "home_networks_required": "For 'Wi-Fi of the phones' enter at least one home network (the name your Wi-Fi sensor shows at home).",
       "lock_required": "A door contact only makes sense with a door lock: choose the lock or clear the door contact.",
-      "hint_incomplete": "Window open hint: with a door contact, also choose the windows and the hint light (or clear the door contact)."
+      "hint_incomplete": "Window open hint: with a door contact, also choose the windows and the hint light (or clear the door contact).",
+      "invalid_alarm_link": "Enter a relative path starting with exactly one /.",
+      "invalid_police_number": "Enter Name|Number; number must be 3 to 20 characters using only +, digits, spaces, - or /."
     }
   },
   "config_subentries": {
@@ -426,7 +441,9 @@
             "person_sensor": "Person detected",
             "person_count_sensor": "Person count",
             "person_image": "Person image",
-            "person_push": "Push with picture while armed"
+            "person_push": "Push with picture while armed",
+            "camera_entity": "Camera image for the alarm page",
+            "ptz_page_presets": "Positions on the alarm page"
           },
           "data_description": {
             "record_switches": "Recording switches (e.g. Frigate, a local video analysis). Stay on while the vacuum drives.",
@@ -439,7 +456,9 @@
             "person_sensor": "Binary sensor 'person detected' of the camera; also counts for the cause of an alarm.",
             "person_count_sensor": "Sensor with the number of detected persons (instead of the binary sensor).",
             "person_image": "Image or camera entity; its picture is sent with the push message.",
-            "person_push": "Push with picture when the camera detects a person and the panel is not disarmed."
+            "person_push": "Push with picture when the camera detects a person and the panel is not disarmed.",
+            "camera_entity": "Optional. Live view using the Home Assistant card.",
+            "ptz_page_presets": "Text list of positions in display order. Empty: all select options."
           },
           "description": "Privacy mode off while armed or children are alone at home, preset per motion sensor, detection off for live view, children and vacuum."
         },
@@ -456,7 +475,9 @@
             "person_sensor": "Person detected",
             "person_count_sensor": "Person count",
             "person_image": "Person image",
-            "person_push": "Push with picture while armed"
+            "person_push": "Push with picture while armed",
+            "camera_entity": "Camera image for the alarm page",
+            "ptz_page_presets": "Positions on the alarm page"
           },
           "data_description": {
             "record_switches": "Recording switches (e.g. Frigate, a local video analysis). Stay on while the vacuum drives.",
@@ -469,7 +490,9 @@
             "person_sensor": "Binary sensor 'person detected' of the camera; also counts for the cause of an alarm.",
             "person_count_sensor": "Sensor with the number of detected persons (instead of the binary sensor).",
             "person_image": "Image or camera entity; its picture is sent with the push message.",
-            "person_push": "Push with picture when the camera detects a person and the panel is not disarmed."
+            "person_push": "Push with picture when the camera detects a person and the panel is not disarmed.",
+            "camera_entity": "Optional. Live view using the Home Assistant card.",
+            "ptz_page_presets": "Text list of positions in display order. Empty: all select options."
           }
         }
       },
@@ -648,6 +671,12 @@
       },
       "presence": {
         "name": "{name} at home"
+      },
+      "alarm_open": {
+        "name": "Alarm open"
+      },
+      "false_alarm_question": {
+        "name": "False alarm question"
       }
     },
     "sensor": {
@@ -681,6 +710,15 @@
       },
       "test": {
         "name": "Test message"
+      },
+      "false_alarm": {
+        "name": "False alarm"
+      },
+      "police_announce": {
+        "name": "Announce police informed"
+      },
+      "keep_disarmed": {
+        "name": "Leave disarmed"
       }
     }
   },
@@ -696,6 +734,9 @@
     },
     "arm_failed": {
       "message": "Cannot arm, open: {sensors}"
+    },
+    "no_alarm": {
+      "message": "There is no open alarm."
     }
   }
 }

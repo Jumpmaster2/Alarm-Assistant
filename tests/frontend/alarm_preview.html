@@ -1,0 +1,39 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Alarm page preview</title>
+<style>body{margin:0;--primary-background-color:#f5f5f5;--card-background-color:white;--primary-text-color:#222;--divider-color:#ccc;--primary-color:#03a9f4;--error-color:#c62828}body.dark{--primary-background-color:#121212;--card-background-color:#242424;--primary-text-color:#eee;--divider-color:#555}nav{padding:10px;display:flex;flex-wrap:wrap;gap:8px}button,select{min-height:44px}</style>
+<nav><select id="scenario"><option value="alarm">Alarm</option><option value="expired">Abgelaufen</option><option value="question">Rückfrage</option><option value="none">Kein Alarm</option><option value="missing">Kamera weg</option><option value="privacy">Privatsphäre</option><option value="restoring">Wird zurückgesetzt</option><option value="offline">Verbindung verloren</option></select><button id="theme">Hell / dunkel</button><button id="language">DE / EN</button><button id="fail">Nächste Aktion schlägt fehl</button></nav>
+<alarm-assistant-alarm></alarm-assistant-alarm>
+<script type="module">
+import '../../custom_components/alarm_assistant/frontend/alarm.js';
+let language='de', fail=false;
+const page=document.querySelector('alarm-assistant-alarm');
+const entities={panel:'alarm_control_panel.example',alarm_open:'binary_sensor.example_open',false_alarm_question:'binary_sensor.example_question',police_announce:'button.example_police',false_alarm:'button.example_false',keep_disarmed:'button.example_keep'};
+const config={entities,cameras:[{name:'Example camera <safe>',camera:'camera.example',ptz_select:'select.example',privacy_switch:'switch.example_privacy',ptz_home:'Home',ptz_page_presets:[]}],police_numbers:[{name:'Polizei',number:'110'}],language,code_arm_required:true};
+let created=0, disconnected=0;
+customElements.define('preview-camera',class extends HTMLElement {connectedCallback(){this.style.cssText='display:grid;place-items:center;min-height:210px;background:#567;color:white';this.textContent='HA picture-entity · live (preview)';} disconnectedCallback(){disconnected++;}});
+window.loadCardHelpers=async()=>({createCardElement:config=>{created++;const card=document.createElement('preview-camera');card.config=config;return card;}});
+window.serviceCalls=[];
+const hass={language,connected:true,states:{},callWS:async()=>({...config,language}),callService:async(domain,service,data)=>{
+ window.serviceCalls.push({domain,service,data}); await new Promise(resolve=>setTimeout(resolve,150));
+ if(fail){fail=false;throw new Error('Example: window open');}
+ if(service==='select_option') hass.states[data.entity_id].state=data.option;
+ if(service==='alarm_arm_away'){hass.states[entities.panel].state='arming';hass.states[entities.false_alarm_question].state='off';}
+ if(data.entity_id===entities.false_alarm){hass.states[entities.panel].state='disarmed';hass.states[entities.alarm_open].state='off';hass.states[entities.false_alarm_question].state='on';}
+ if(data.entity_id===entities.keep_disarmed)hass.states[entities.false_alarm_question].state='off';
+ if(data.entity_id===entities.police_announce){hass.states[entities.alarm_open].attributes.police_running=true;setTimeout(()=>{hass.states[entities.alarm_open].attributes.police_running=false;update();},500);}
+ update();
+}};
+function update(){page.hass={...hass,language};}
+function scenario(value){hass.connected=value!=='offline';hass.states={
+ [entities.panel]:{state:['none','question','expired'].includes(value)?'disarmed':'triggered',attributes:{}},
+ [entities.alarm_open]:{state:['none','question','expired'].includes(value)?'off':'on',attributes:{triggered_at:'2026-01-01T12:34:00Z',cause:'Example sensor <safe>',police_running:false,restoring:value==='restoring'}},
+ [entities.false_alarm_question]:{state:value==='question'?'on':'off',attributes:{}},
+ 'camera.example':{state:value==='missing'?'unavailable':'idle',attributes:{}},
+ 'switch.example_privacy':{state:value==='privacy'?'on':'off',attributes:{}},
+ 'select.example':{state:'Home',attributes:{options:['Home','Entrance','Garden <safe>']}}
+};for(const key of ['police_announce','false_alarm','keep_disarmed'])hass.states[entities[key]]={state:'unknown',attributes:{}};update();}
+document.querySelector('#scenario').onchange=e=>scenario(e.target.value);
+document.querySelector('#theme').onclick=()=>document.body.classList.toggle('dark');
+document.querySelector('#fail').onclick=()=>{fail=true;};
+document.querySelector('#language').onclick=()=>{language=language==='de'?'en':'de';page._load();};
+window.preview={scenario,update,hass,page,counts:()=>({created,disconnected})};scenario('alarm');
+</script></html>

@@ -13,11 +13,17 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    CONF_CAMERA_ENTITY,
     CONF_CODE,
     CONF_ENTITY,
     CONF_GARAGE_NETWORKS,
     CONF_GARAGE_PANEL,
     CONF_PERSON_WIFI,
+    CONF_POLICE_NUMBERS,
+    CONF_PRIVACY,
+    CONF_PTZ,
+    CONF_PTZ_HOME,
+    CONF_PTZ_PAGE_PRESETS,
     CONF_TYPE,
     DEFAULTS,
     DOMAIN,
@@ -56,6 +62,11 @@ ENTITY_KEYS = {
     "last_triggered": "sensor",
     "call_acknowledge": "button",
     "test": "button",
+    "false_alarm": "button",
+    "keep_disarmed": "button",
+    "police_announce": "button",
+    "alarm_open": "binary_sensor",
+    "false_alarm_question": "binary_sensor",
 }
 
 
@@ -65,6 +76,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
         return
     hass.data[DATA_WS] = True
     websocket_api.async_register_command(hass, ws_config)
+    websocket_api.async_register_command(hass, ws_alarm_page)
     websocket_api.async_register_command(hass, ws_save_options)
     websocket_api.async_register_command(hass, ws_save_subentry)
     websocket_api.async_register_command(hass, ws_delete_subentry)
@@ -312,3 +324,50 @@ def ws_test_trigger(
         connection.send_error(msg["id"], "not_test", "not_test")
         return
     connection.send_result(msg["id"], {"state": engine.state})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/alarm_page"})
+@websocket_api.require_admin
+@callback
+def ws_alarm_page(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Read only the data needed by the alarm page, never codes or call targets."""
+    entry = _entry(hass)
+    if entry is None or (engine := _engine(hass)) is None:
+        connection.send_error(msg["id"], "not_found", "Alarm Assistant is not set up")
+        return
+    registry = er.async_get(hass)
+    entities = {
+        key: entity_id
+        for key, domain in ENTITY_KEYS.items()
+        if (entity_id := registry.async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}_{key}"))
+    }
+    cameras = [
+        {
+            "name": sub.title,
+            "camera": sub.data.get(CONF_CAMERA_ENTITY),
+            "ptz_select": sub.data.get(CONF_PTZ),
+            "ptz_home": sub.data.get(CONF_PTZ_HOME),
+            "privacy_switch": sub.data.get(CONF_PRIVACY),
+            "ptz_page_presets": list(sub.data.get(CONF_PTZ_PAGE_PRESETS) or []),
+        }
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_CAMERA
+    ]
+    numbers = entry.options.get(CONF_POLICE_NUMBERS) or [
+        "Polizei 110|110" if engine.language == "de" else "Emergency 112|112"
+    ]
+    connection.send_result(
+        msg["id"],
+        {
+            "entities": entities,
+            "cameras": cameras,
+            "police_numbers": [
+                {"name": item.split("|", 1)[0].strip(), "number": item.split("|", 1)[1]}
+                for item in numbers
+            ],
+            "language": engine.language,
+            "code_arm_required": engine.code_arm_required,
+        },
+    )

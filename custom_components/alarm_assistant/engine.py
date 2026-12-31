@@ -39,6 +39,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CAMERA_DEFAULTS,
+    CONF_ALARM_LINK,
     CONF_ALARM_VOLUME,
     CONF_ALLOW_OPEN,
     CONF_ANNOUNCE_ENTITIES,
@@ -110,6 +111,11 @@ from .const import (
     CONF_PERSON_SENSOR,
     CONF_PERSON_WIFI,
     CONF_PERSONS,
+    CONF_POLICE_ANNOUNCE_ENTITIES,
+    CONF_POLICE_PLAYERS,
+    CONF_POLICE_REPEAT,
+    CONF_POLICE_TEXT,
+    CONF_POLICE_VOLUME,
     CONF_PRESENCE_MODE,
     CONF_PRESENCE_STABLE,
     CONF_PREWARN,
@@ -144,10 +150,12 @@ from .const import (
     DEFAULTS,
     DOMAIN,
     EVENT_LOGBOOK,
+    FALSE_ALARM_QUESTION_LIFETIME,
     GARAGE_DEFAULTS,
     LOGGER,
     NAME,
     SENSOR_DEFAULTS,
+    SNAPSHOT_LIFETIME,
     STORAGE_VERSION,
     SUBENTRY_CAMERA,
     SUBENTRY_GARAGE,
@@ -195,6 +203,7 @@ TTS_COUNTRIES = {
     "en": ("US", "GB", "IE", "AU", "NZ", "CA", "ZA", "IN"),
 }
 # Reaction sequences of an alarm that end with disarming.
+RESTORE_TIMEOUT = 30
 ALARM_TASKS = ("call", "push", "siren", "announce", "announce_pending", "reactions")
 
 
@@ -274,6 +283,11 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         self.garages: dict[str, Garage] = {}
         self.persons: dict[str, Person] = {}
         # panel
+        self.snapshot: dict[str, Any] | None = None
+        self.false_alarm_question_until: datetime | None = None
+        self.restoring = False
+        self._police_running = False
+        self.police_failed = False
         self.state: str = sm.DISARMED
         self.bypassed: list[str] = []
         self.trip_names: list[str] = []
@@ -489,9 +503,14 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         self.live_mode = bool(stored.get("live_mode", False))
         self.garage_auto = bool(stored.get("garage_auto", True))
         self.last_motion = _to_datetime(stored.get("last_motion"))
+        self.snapshot = stored.get("snapshot")
+        self.false_alarm_question_until = _to_datetime(stored.get("false_alarm_question_until"))
+        self._schedule_alarm_context()
 
     def _data_to_save(self) -> dict[str, Any]:
         return {
+            "snapshot": self.snapshot,
+            "false_alarm_question_until": _iso(self.false_alarm_question_until),
             "state": self.state,
             "bypassed": self.bypassed,
             "test": sorted(self.test) if self.test is not None else None,
@@ -536,7 +555,14 @@ class AlarmEngine(DataUpdateCoordinator[None]):
     def _configured_entities(self) -> set[str]:
         """Entity ids and services referenced by the configuration."""
         refs: set[str] = set()
-        skip = {CONF_CALL_ADDON, CONF_CALL_TARGETS, CONF_HOME_NETWORKS, CONF_NIGHT_TAG}
+        skip = {
+            CONF_CALL_ADDON,
+            CONF_CALL_TARGETS,
+            CONF_HOME_NETWORKS,
+            CONF_NIGHT_TAG,
+            CONF_ALARM_LINK,
+            CONF_POLICE_TEXT,
+        }
         for key, value in self.opts.items():
             if key in skip or key in (CONF_SOUND_DEVICES, CONF_NIGHT_SOUND_DEVICES):
                 continue
@@ -701,16 +727,24 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             data["entity_id"] = panel
         self.hass.bus.async_fire(EVENT_LOGBOOK, data)
 
-    async def _async_call(self, domain: str, service: str, data: dict[str, Any]) -> None:
+    async def _async_call(self, domain: str, service: str, data: dict[str, Any]) -> bool:
         try:
             await self.hass.services.async_call(domain, service, data, blocking=True)
+            return True
         except (HomeAssistantError, ValueError) as err:
             LOGGER.warning("%s.%s failed: %s", domain, service, err)
         except Exception:  # one failing step must not stop the alarm
             LOGGER.exception("%s.%s failed", domain, service)
+        return False
 
     async def _async_notify(
-        self, targets: Iterable[str], title: str, message: str, data: dict[str, Any] | None = None
+        self,
+        targets: Iterable[str],
+        title: str,
+        message: str,
+        data: dict[str, Any] | None = None,
+        alarm: bool = False,
+        person: bool = False,
     ) -> None:
         for target in targets:
             domain, _, service = str(target).partition(".")
@@ -719,8 +753,15 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             payload: dict[str, Any] = {"message": message}
             if title:
                 payload["title"] = title
-            if data:
-                payload["data"] = data
+            extra = dict(data or {})
+            if self._mobile_target(target):
+                if alarm:
+                    extra.update(ttl=0, priority="high")
+                if alarm or person:
+                    link = self.opt(CONF_ALARM_LINK) or "/alarm-assistant-alarm"
+                    extra.update(clickAction=link, url=link)
+            if extra:
+                payload["data"] = extra
             await self._async_call(domain, service, payload)
 
     def _notify(self, targets: Iterable[str], title: str, message: str, **kw: Any) -> None:
@@ -1025,6 +1066,290 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         self._changed()
         return True
 
+    @property
+    def snapshot_valid(self) -> bool:
+        if not self.snapshot:
+            return False
+        triggered = _to_datetime(self.snapshot.get("triggered_at"))
+        return triggered is not None and dt_util.utcnow() < triggered + timedelta(
+            seconds=SNAPSHOT_LIFETIME
+        )
+
+    @property
+    def alarm_open(self) -> bool:
+        return self.state == sm.TRIGGERED or self.snapshot_valid
+
+    @property
+    def police_running(self) -> bool:
+        return self._police_running
+
+    @property
+    def false_alarm_question(self) -> bool:
+        return (
+            self.false_alarm_question_until is not None
+            and dt_util.utcnow() < self.false_alarm_question_until
+        )
+
+    def _schedule_alarm_context(self) -> None:
+        if self.snapshot_valid:
+            self._schedule(
+                "snapshot_expiry",
+                _to_datetime(self.snapshot["triggered_at"]) + timedelta(seconds=SNAPSHOT_LIFETIME),
+                self._expire_snapshot,
+            )
+        else:
+            self.snapshot = None
+        if self.false_alarm_question:
+            self._schedule(
+                "false_alarm_question",
+                self.false_alarm_question_until,
+                lambda now: self.keep_disarmed(),
+            )
+        else:
+            self.false_alarm_question_until = None
+
+    def _expire_snapshot(self, now: datetime) -> None:
+        self.snapshot = None
+        self._changed()
+
+    def keep_disarmed(self) -> None:
+        self.false_alarm_question_until = None
+        self._cancel("false_alarm_question")
+        self._changed()
+
+    def _capture_snapshot(self, now: datetime) -> None:
+        """Capture once, before any alarm reaction can run."""
+        if self.snapshot_valid:
+            self.snapshot.update(triggered_at=_iso(now), cause=self.cause())
+            self._schedule_alarm_context()
+            return
+        entities: dict[str, Any] = {}
+        groups = (
+            ("lights", CONF_TURN_ON),
+            ("covers", CONF_CLOSE_COVERS),
+            ("volume", CONF_VOLUME_PLAYERS),
+            ("volume", CONF_POLICE_PLAYERS),
+        )
+        colors = {
+            "hs": "hs_color",
+            "xy": "xy_color",
+            "rgb": "rgb_color",
+            "rgbw": "rgbw_color",
+            "rgbww": "rgbww_color",
+            "color_temp": "color_temp_kelvin",
+        }
+        for group, key in groups:
+            for entity_id in self._filter(group, self.opt_list(key)):
+                state = self._state(entity_id)
+                if state is None or state.state in INVALID:
+                    continue
+                attrs = state.attributes
+                data: dict[str, Any] = entities.get(entity_id, {"state": state.state})
+                if entity_id.startswith("light."):
+                    if attrs.get("color_mode") == "white" and attrs.get("brightness") is not None:
+                        data["white"] = attrs["brightness"]
+                    for attr in ("brightness", "effect", colors.get(attrs.get("color_mode"))):
+                        if attr and attrs.get(attr) is not None:
+                            data[attr] = attrs[attr]
+                elif entity_id.startswith("cover."):
+                    if attrs.get("current_position") is not None:
+                        data["position"] = attrs["current_position"]
+                elif entity_id.startswith("media_player."):
+                    if group == "lights":
+                        data["restore_state"] = True
+                    if group == "volume" and attrs.get("volume_level") is not None:
+                        data["volume_level"] = attrs["volume_level"]
+                    if not data.get("restore_state") and "volume_level" not in data:
+                        continue
+                entities[entity_id] = data
+        self.snapshot = {"triggered_at": _iso(now), "cause": self.cause(), "entities": entities}
+        self._schedule_alarm_context()
+
+    async def _async_restore_entity(self, entity_id: str, data: dict[str, Any]) -> str | None:
+        try:
+            async with asyncio.timeout(RESTORE_TIMEOUT):
+                return await self._async_restore_target(entity_id, data)
+        except Exception:
+            LOGGER.warning("Could not restore %s", entity_id, exc_info=True)
+            return entity_id
+
+    async def _async_restore_target(self, entity_id: str, data: dict[str, Any]) -> str | None:
+        try:
+            state = self._state(entity_id)
+            if state is None or state.state in INVALID:
+                return entity_id
+            domain = entity_id.split(".", 1)[0]
+            payload: dict[str, Any] = {"entity_id": entity_id}
+            if domain == "media_player":
+                if data.get("restore_state") and (state.state == "off") != (data["state"] == "off"):
+                    await self.hass.services.async_call(
+                        domain,
+                        "turn_off" if data["state"] == "off" else "turn_on",
+                        payload,
+                        blocking=True,
+                    )
+                if "volume_level" not in data:
+                    return None
+                service = "volume_set"
+                payload["volume_level"] = data["volume_level"]
+            elif domain == "cover":
+                if "position" in data and int(state.attributes.get("supported_features", 0)) & 4:
+                    service = "set_cover_position"
+                    payload["position"] = data["position"]
+                else:
+                    service = (
+                        "close_cover"
+                        if data.get("position", 0 if data["state"] == "closed" else 100) == 0
+                        else "open_cover"
+                    )
+            elif domain == "light" and data["state"] == "on":
+                service = "turn_on"
+                payload.update(
+                    {
+                        k: v
+                        for k, v in data.items()
+                        if k != "state"
+                        and not (k == "effect" and str(v).lower() in ("none", "off"))
+                    }
+                )
+            else:
+                if state.state == data["state"]:
+                    return None
+                service = "turn_on" if data["state"] == "on" else "turn_off"
+                domain = "homeassistant"
+            try:
+                await self.hass.services.async_call(domain, service, payload, blocking=True)
+            except Exception:
+                if domain != "light" or not (payload.keys() - {"entity_id", "brightness"}):
+                    raise
+                fallback = {k: v for k, v in payload.items() if k in ("entity_id", "brightness")}
+                await self.hass.services.async_call(domain, service, fallback, blocking=True)
+        except Exception:
+            LOGGER.warning("Could not restore %s", entity_id, exc_info=True)
+            return entity_id
+        return None
+
+    async def async_false_alarm(self) -> None:
+        """Stop the alarm and restore its original targets independently."""
+        if self.restoring:
+            return
+        if self.state not in (sm.TRIGGERED, sm.PENDING) and not self.snapshot_valid:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_alarm")
+        self.restoring = True
+        snapshot = self.snapshot if self.snapshot_valid else None
+        self.async_update_listeners()
+        try:
+            tasks = [
+                self._tasks[k] for k in (*ALARM_TASKS, "police", "volume_reset") if k in self._tasks
+            ]
+            self._stop_tasks((*ALARM_TASKS, "police", "volume_reset"))
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+            self.call_acked = True
+            self._sirens_off()
+            self.disarm()
+            self._stop_tasks(("volume_reset",))
+            if self.auto_arm_configured:
+                self.auto_arm_skipped = True
+                self._cancel_prewarn()
+            self.false_alarm_question_until = dt_util.utcnow() + timedelta(
+                seconds=FALSE_ALARM_QUESTION_LIFETIME
+            )
+            results = await asyncio.gather(
+                *(
+                    self._async_restore_entity(e, d)
+                    for e, d in (snapshot["entities"] if snapshot else {}).items()
+                )
+            )
+            failed = [e for e in results if e]
+            self.snapshot = None
+            self._cancel("snapshot_expiry")
+            self._schedule_alarm_context()
+            self._log("log_false_alarm", entities=", ".join(failed) or "–")
+            await self._async_notify(
+                self.opt_list(CONF_NOTIFY),
+                self.t("title_false_alarm"),
+                self.t("push_false_alarm")
+                + (" " + self.t("restore_failed", entities=", ".join(failed)) if failed else ""),
+            )
+        finally:
+            self.restoring = False
+            self._changed()
+            self._task("snapshot_save", self._async_save_alarm_context(), restart=True)
+
+    async def async_police_announce(self) -> None:
+        """Replace alarm speech with the police announcement, once per press."""
+        if self._police_running or self.restoring:
+            return
+        if not self.alarm_open:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_alarm")
+        self._police_running = True
+        self.police_failed = False
+        self._task("police", self._async_police_announce())
+
+        def finished(_task: asyncio.Task) -> None:
+            if self._tasks.get("police") in (None, _task) and self._police_running:
+                self._police_running = False
+                self.async_update_listeners()
+
+        self._tasks["police"].add_done_callback(finished)
+        self.async_update_listeners()
+
+    async def _async_police_announce(self) -> None:
+        volumes: dict[str, Any] = {}
+        try:
+            players = self._filter("volume", self.opt_list(CONF_POLICE_PLAYERS))
+            # Cancelling the siren also takes over its volume restoration.
+            restore_players = set(players)
+            siren_players: set[str] = set()
+            if any(
+                k in self._tasks and not self._tasks[k].done() for k in ("siren", "volume_reset")
+            ):
+                siren_players.update(self._filter("volume", self.opt_list(CONF_VOLUME_PLAYERS)))
+                restore_players.update(siren_players)
+            for player in restore_players:
+                before = self.snapshot["entities"].get(player, {}) if self.snapshot_valid else {}
+                state = self._state(player)
+                fallback = (
+                    (state.attributes.get("volume_level") if state else None)
+                    if player not in siren_players
+                    else float(self.opt(CONF_RESET_VOLUME))
+                )
+                volume = before.get("volume_level", fallback)
+                if volume is not None:
+                    volumes[player] = {"state": "on", "volume_level": volume}
+            message = " ".join(
+                [self._spoken(self.opt(CONF_POLICE_TEXT) or self.t("police_text"))]
+                * int(self.opt(CONF_POLICE_REPEAT))
+            )
+            tasks = [
+                self._tasks[k] for k in ("siren", "announce", "volume_reset") if k in self._tasks
+            ]
+            self._stop_tasks(("siren", "announce", "volume_reset"))
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(
+                *(self._async_volume([e], float(self.opt(CONF_POLICE_VOLUME))) for e in players)
+            )
+            results = await asyncio.gather(
+                *(
+                    self._async_call("notify", "send_message", {"entity_id": e, "message": message})
+                    for e in self._filter("announce", self.opt_list(CONF_POLICE_ANNOUNCE_ENTITIES))
+                )
+            )
+            self.police_failed = not results or any(result is False for result in results)
+            await _sleep(max(float(self.opt(CONF_RESET_AFTER)), len(message) / 12 + 5))
+        finally:
+            try:
+                # False alarm owns restoration while it is active.
+                if not self.restoring:
+                    await asyncio.gather(
+                        *(self._async_restore_entity(e, d) for e, d in volumes.items())
+                    )
+            finally:
+                self._police_running = False
+                self.async_update_listeners()
+
     # ------------------------------------------------------------------ arming
 
     def arm(
@@ -1050,6 +1375,9 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             )
             self.test = None
             return check
+        self.snapshot = None
+        self._cancel("snapshot_expiry")
+        self.keep_disarmed()
         self._cancel_prewarn()
         self.auto_arm_skipped = False
         self.bypassed = list(check.bypassed)
@@ -1265,6 +1593,10 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         return join_names(names, self.t("unknown"))
 
     def _trigger(self, now: datetime) -> None:
+        try:
+            self._capture_snapshot(now)
+        except Exception:  # A snapshot must never prevent alarm reactions.
+            LOGGER.exception("Unable to capture alarm restoration snapshot")
         self._cancel("entry")
         self.state = sm.TRIGGERED
         cause = self.cause()
@@ -1276,6 +1608,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             now + timedelta(seconds=float(self.opt(CONF_TRIGGER_TIME))),
             self._trigger_over,
         )
+        self._task("snapshot_save", self._async_save_alarm_context(), restart=True)
         text_triggered = self._spoken(self.opt(CONF_TEXT_TRIGGERED) or self.t("announce_triggered"))
         self._task("announce", self._async_announce(text_triggered, self.t("title_alarm")))
         self._task(
@@ -1300,6 +1633,12 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         self._task(
             "call" if call else "push", self._async_alarm_messages(cause, call), restart=True
         )
+
+    async def _async_save_alarm_context(self) -> None:
+        try:
+            await self._store.async_save(self._data_to_save())
+        except Exception:
+            LOGGER.exception("Could not save alarm context")
 
     def _trigger_over(self, now: datetime) -> None:
         if self.state != sm.TRIGGERED:
@@ -1377,8 +1716,8 @@ class AlarmEngine(DataUpdateCoordinator[None]):
         push = message + (self.t("push_call_started") if call else "")
         title = self._mark(self.t("title_alarm"))
         if not call:
-            await self._async_notify(self._push(CONF_NOTIFY), title, push)
-            await self._async_notify(self._push(CONF_NOTIFY_ALARM), title, message)
+            await self._async_notify(self._push(CONF_NOTIFY), title, push, alarm=True)
+            await self._async_notify(self._push(CONF_NOTIFY_ALARM), title, message, alarm=True)
             return
         settings = CallSettings(
             addon=str(self.opt(CONF_CALL_ADDON)),
@@ -1404,8 +1743,8 @@ class AlarmEngine(DataUpdateCoordinator[None]):
             )
             await self._async_call("hassio", "addon_stdin", data)
             if index == 0:
-                await self._async_notify(self._push(CONF_NOTIFY), title, push)
-                await self._async_notify(self._push(CONF_NOTIFY_ALARM), title, message)
+                await self._async_notify(self._push(CONF_NOTIFY), title, push, alarm=True)
+                await self._async_notify(self._push(CONF_NOTIFY_ALARM), title, message, alarm=True)
             if index < len(steps) - 1:
                 await _sleep(settings.wait)
 
@@ -1941,6 +2280,7 @@ class AlarmEngine(DataUpdateCoordinator[None]):
                 self._mark(self.t("title_person")),
                 self._mark(self.t("push_person", camera=camera.name)),
                 data=data,
+                person=self.state == sm.TRIGGERED,
             )
 
     def _base_url(self) -> str | None:
@@ -2054,6 +2394,8 @@ class AlarmEngine(DataUpdateCoordinator[None]):
     def diagnostics(self) -> dict[str, Any]:
         now = dt_util.utcnow()
         return {
+            "snapshot_entities": len(self.snapshot["entities"]) if self.snapshot else 0,
+            "false_alarm_question_until": _iso(self.false_alarm_question_until),
             "state": self.state,
             "bypassed": self.bypassed,
             "test": sorted(self.test) if self.test is not None else None,

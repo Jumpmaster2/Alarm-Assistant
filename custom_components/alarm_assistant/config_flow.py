@@ -38,6 +38,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CAMERA_DEFAULTS,
+    CONF_ALARM_LINK,
     CONF_ALARM_VOLUME,
     CONF_ALLOW_OPEN,
     CONF_ANNOUNCE_ENTITIES,
@@ -52,6 +53,7 @@ from .const import (
     CONF_CALL_TARGETS,
     CONF_CALL_TTS,
     CONF_CALL_WAIT,
+    CONF_CAMERA_ENTITY,
     CONF_CAMERA_PRESET,
     CONF_CLOSE_COVERS,
     CONF_CODE,
@@ -110,6 +112,12 @@ from .const import (
     CONF_PERSON_SENSOR,
     CONF_PERSON_WIFI,
     CONF_PERSONS,
+    CONF_POLICE_ANNOUNCE_ENTITIES,
+    CONF_POLICE_NUMBERS,
+    CONF_POLICE_PLAYERS,
+    CONF_POLICE_REPEAT,
+    CONF_POLICE_TEXT,
+    CONF_POLICE_VOLUME,
     CONF_PRESENCE_MODE,
     CONF_PRESENCE_STABLE,
     CONF_PREWARN,
@@ -117,6 +125,7 @@ from .const import (
     CONF_PRIVACY_DELAY,
     CONF_PTZ,
     CONF_PTZ_HOME,
+    CONF_PTZ_PAGE_PRESETS,
     CONF_QUIET,
     CONF_RECORD_SWITCHES,
     CONF_RESET_AFTER,
@@ -165,7 +174,7 @@ from .logic.state_machine import (
     TYPE_WINDOW,
     type_defaults,
 )
-from .validation import duplicate_sensor, wifi_sensors_of
+from .validation import FieldError, coerce_option, duplicate_sensor, wifi_sensors_of
 
 CONF_NEW_CODE = "new_code"
 CONF_CODE_CONFIRM = "code_confirm"
@@ -302,6 +311,7 @@ def _general_schema(hass: HomeAssistant, v: dict[str, Any]) -> vol.Schema:
         {
             _req(CONF_LANGUAGE, v): _choice(LANGUAGE_OPTIONS, "language"),
             _list(CONF_NOTIFY, v): _services(hass),
+            _opt(CONF_ALARM_LINK, v): TextSelector(),
             _list(CONF_NOTIFY_ALARM, v): _services(hass),
             _list(CONF_NOTIFY_ADMIN, v): _services(hass),
         }
@@ -340,6 +350,12 @@ def _reactions_schema(hass: HomeAssistant, v: dict[str, Any]) -> vol.Schema:
             vol.Required(SECTION_ANNOUNCE): section(
                 vol.Schema(
                     {
+                        _list(CONF_POLICE_NUMBERS, v): _free_list(),
+                        _list(CONF_POLICE_ANNOUNCE_ENTITIES, v): _entity(["notify"], True),
+                        _list(CONF_POLICE_PLAYERS, v): _entity(["media_player"], True),
+                        _req(CONF_POLICE_VOLUME, v): _number(CONF_POLICE_VOLUME),
+                        _opt(CONF_POLICE_TEXT, v): _multiline(),
+                        _req(CONF_POLICE_REPEAT, v): _number(CONF_POLICE_REPEAT),
                         _list(CONF_ANNOUNCE_ENTITIES, v): _entity(["notify"], True),
                         _opt(CONF_TEXT_TRIGGERED, v): _multiline(),
                         _opt(CONF_TEXT_PENDING, v): _multiline(),
@@ -563,6 +579,14 @@ class AlarmConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
+            try:
+                coerce_option(CONF_ALARM_LINK, user_input.get(CONF_ALARM_LINK))
+            except FieldError as err:
+                return self.async_show_form(
+                    step_id="user",
+                    data_schema=_general_schema(self.hass, user_input),
+                    errors={err.field: err.code},
+                )
             self._options.update(_clean(user_input))
             return await self.async_step_alarm()
         return self.async_show_form(
@@ -664,7 +688,13 @@ class AlarmOptionsFlow(OptionsFlow):
         values = self._values
         if user_input is not None:
             flat = _clean(_flatten(user_input, SECTIONS))
-            if not (errors := check(flat) if check else {}):
+            errors = check(flat) if check else {}
+            try:
+                for key, value in flat.items():
+                    coerce_option(key, value)
+            except FieldError as err:
+                errors[err.field] = err.code
+            if not errors:
                 return self._save(schema(values), user_input)
             values = {**DEFAULTS, **flat}
         return self.async_show_form(step_id=step_id, data_schema=schema(values), errors=errors)
@@ -904,6 +934,8 @@ def _camera_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_NAME, default=v.get(CONF_NAME, "")): TextSelector(),
+            _opt(CONF_CAMERA_ENTITY, v): _entity(["camera"]),
+            _list(CONF_PTZ_PAGE_PRESETS, v): _free_list(),
             _opt(CONF_PRIVACY, v): _entity(["switch"]),
             _opt(CONF_PTZ, v): _entity(["select"]),
             _opt(CONF_PTZ_HOME, v): TextSelector(),

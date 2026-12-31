@@ -123,6 +123,7 @@ const UI = {
       code_mismatch: "Die beiden Codes stimmen nicht überein.",
     },
     fieldErrors: {
+      invalid_alarm_link: "Ein relativer Pfad mit genau einem führenden / ist erforderlich.",
       out_of_range: "Wert außerhalb des erlaubten Bereichs",
       not_a_number: "bitte eine Zahl eingeben",
       not_a_list: "ungültige Liste",
@@ -284,6 +285,7 @@ const UI = {
       code_mismatch: "The two codes do not match.",
     },
     fieldErrors: {
+      invalid_alarm_link: "Enter a relative path starting with exactly one /.",
       out_of_range: "value outside the allowed range",
       not_a_number: "please enter a number",
       not_a_list: "invalid list",
@@ -400,6 +402,12 @@ const SETTINGS = {
       icon: "mdi:bullhorn-outline",
       fields: [
         ["announce_entities", "entities", { domains: ["notify"] }],
+        ["police_numbers", "list"],
+        ["police_announce_entities", "entities", { domains: ["notify"] }],
+        ["police_players", "entities", { domains: ["media_player"] }],
+        ["police_volume", "number", { min: 0, max: 1, step: 0.01 }],
+        ["police_text", "textarea"],
+        ["police_repeat", "number", { min: 1, max: 5, step: 1 }],
         ["text_triggered", "textarea"],
         ["text_pending", "textarea"],
       ],
@@ -434,6 +442,7 @@ const SETTINGS = {
       icon: "mdi:cellphone-message",
       fields: [
         ["notify_services", "services"],
+        ["alarm_link", "text"],
         ["notify_alarm_services", "services"],
         ["notify_admin_services", "services"],
         ["language", "select", { choices: "languages" }],
@@ -567,6 +576,8 @@ const SUBS = {
     fields: [
       ["name", "text"],
       ["privacy_switch", "entity", { domains: ["switch"] }],
+      ["camera_entity", "entity", { domains: ["camera"] }],
+      ["ptz_page_presets", "list", { ordered: true }],
       ["ptz_select", "entity", { domains: ["select"] }],
       ["ptz_home_preset", "text"],
       ["privacy_delay", "number", { unit: "min", min: 0, max: 60 }],
@@ -830,6 +841,7 @@ class AlarmAssistantPanel extends HTMLElement {
           </div>
         </div>
         <div class="status-actions">
+          <a class="btn" href="/alarm-assistant-alarm">${(this._cfg.options.language === "de" || (this._cfg.options.language === "auto" && (this._hass.locale?.language || this._hass.language || "en").startsWith("de"))) ? "Alarmseite" : "Alarm page"}</a>
           ${isDisarmed
             ? `<button class="btn primary danger" data-action="arm"><ha-icon icon="mdi:shield-lock"></ha-icon>${esc(ui.arm)}</button>`
             : `<button class="btn primary" data-action="disarm"><ha-icon icon="mdi:shield-off-outline"></ha-icon>${esc(ui.disarm)}</button>`}
@@ -963,6 +975,7 @@ class AlarmAssistantPanel extends HTMLElement {
         <div class="status-main"><ha-icon icon="${icon}" style="color:${color}"></ha-icon>
           <div><div class="status-text">${esc(ui.testRunning)}</div><div class="muted">${esc(ui.states[state] || state)}</div></div></div>
         <div class="status-actions">
+          <a class="btn" href="/alarm-assistant-alarm">${(this._cfg.options.language === "de" || (this._cfg.options.language === "auto" && (this._hass.locale?.language || this._hass.language || "en").startsWith("de"))) ? "Alarmseite" : "Alarm page"}</a>
           ${["armed_away", "pending"].includes(state) ? `<button class="btn primary danger" data-action="test-trigger"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>${esc(ui.testTrigger)}</button>` : ""}
           <button class="btn primary" data-action="disarm"><ha-icon icon="mdi:shield-off-outline"></ha-icon>${esc(ui.disarm)}</button>
         </div></div>`;
