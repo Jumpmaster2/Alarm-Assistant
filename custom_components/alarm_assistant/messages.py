@@ -5,6 +5,20 @@ from __future__ import annotations
 from typing import Any
 
 _TEXTS: dict[str, dict[str, str]] = {
+    "police_text": {
+        "de": "Achtung! Die Polizei ist informiert und auf dem Weg. Verlassen Sie sofort die Wohnung!",
+        "en": "Attention! The police have been informed and are on their way. Leave the apartment immediately!",
+    },
+    "title_false_alarm": {"de": "Fehlalarm", "en": "False alarm"},
+    "push_false_alarm": {
+        "de": "Der Alarm wurde beendet und der vorherige Zustand wiederhergestellt.",
+        "en": "The alarm has ended and the previous state has been restored.",
+    },
+    "restore_failed": {"de": "Nicht zurückgesetzt: {entities}", "en": "Not restored: {entities}"},
+    "log_false_alarm": {
+        "de": "Fehlalarm: Alarm beendet. Nicht zurückgesetzt: {entities}",
+        "en": "False alarm: alarm ended. Not restored: {entities}",
+    },
     # announcements (defaults, can be replaced in the options)
     "announce_triggered": {
         "de": "Der Alarm wurde ausgelöst!",

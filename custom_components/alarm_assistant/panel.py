@@ -9,6 +9,8 @@ from homeassistant.core import HomeAssistant
 from .const import DOMAIN, LOGGER, NAME
 
 PANEL_URL_PATH = "alarm-assistant"
+ALARM_URL_PATH = "alarm-assistant-alarm"
+ALARM_COMPONENT = "alarm-assistant-alarm"
 PANEL_COMPONENT = "alarm-assistant-panel"
 STATIC_URL = "/alarm_assistant_static"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
@@ -27,9 +29,19 @@ async def async_register_panel(hass: HomeAssistant, entry_id: str) -> None:
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
         hass.data[DATA_STATIC] = True
+    version = await hass.async_add_executor_job(_version)
+    if not frontend.async_panel_exists(hass, ALARM_URL_PATH):
+        await panel_custom.async_register_panel(
+            hass,
+            frontend_url_path=ALARM_URL_PATH,
+            webcomponent_name=ALARM_COMPONENT,
+            module_url=f"{STATIC_URL}/alarm.js?v={version}",
+            require_admin=True,
+            config={"entry_id": entry_id, "version": version},
+            config_panel_domain=DOMAIN,
+        )
     if frontend.async_panel_exists(hass, PANEL_URL_PATH):
         return
-    version = await hass.async_add_executor_job(_version)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
@@ -48,8 +60,9 @@ def async_unregister_panel(hass: HomeAssistant) -> None:
         return
     from homeassistant.components import frontend
 
-    if frontend.async_panel_exists(hass, PANEL_URL_PATH):
-        frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    for path in (PANEL_URL_PATH, ALARM_URL_PATH):
+        if frontend.async_panel_exists(hass, path):
+            frontend.async_remove_panel(hass, path, warn_if_unknown=False)
 
 
 def _version() -> str:

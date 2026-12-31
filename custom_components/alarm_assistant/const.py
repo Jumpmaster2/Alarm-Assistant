@@ -30,6 +30,16 @@ LANGUAGE_OPTIONS: Final = ["auto", "de", "en"]
 
 # ---------- general
 CONF_LANGUAGE = "language"
+CONF_ALARM_LINK = "alarm_link"
+CONF_POLICE_ANNOUNCE_ENTITIES = "police_announce_entities"
+CONF_POLICE_PLAYERS = "police_players"
+CONF_POLICE_VOLUME = "police_volume"
+CONF_POLICE_TEXT = "police_text"
+CONF_POLICE_REPEAT = "police_repeat"
+CONF_POLICE_NUMBERS = "police_numbers"
+SNAPSHOT_LIFETIME = 12 * 60 * 60
+FALSE_ALARM_QUESTION_LIFETIME = 30 * 60
+
 CONF_NOTIFY = "notify_services"
 CONF_NOTIFY_ALARM = "notify_alarm_services"
 CONF_NOTIFY_ADMIN = "notify_admin_services"
@@ -123,6 +133,13 @@ CONF_HINT_DURATION = "hint_duration"
 
 DEFAULTS: Final[dict[str, object]] = {
     CONF_LANGUAGE: "auto",
+    CONF_ALARM_LINK: "",
+    CONF_POLICE_ANNOUNCE_ENTITIES: [],
+    CONF_POLICE_PLAYERS: [],
+    CONF_POLICE_VOLUME: 0.51,
+    CONF_POLICE_TEXT: "",
+    CONF_POLICE_REPEAT: 2,
+    CONF_POLICE_NUMBERS: [],
     CONF_NOTIFY: [],
     CONF_NOTIFY_ALARM: [],
     CONF_NOTIFY_ADMIN: [],
@@ -224,6 +241,8 @@ SENSOR_DEFAULTS: Final[dict[str, object]] = {
 }
 
 # ---------- camera (subentry)
+CONF_CAMERA_ENTITY = "camera_entity"
+CONF_PTZ_PAGE_PRESETS = "ptz_page_presets"
 CONF_PRIVACY = "privacy_switch"
 CONF_PTZ = "ptz_select"
 CONF_PTZ_HOME = "ptz_home_preset"
@@ -266,6 +285,8 @@ GARAGE_DEFAULTS: Final[dict[str, object]] = {
 
 # ---------- number ranges: (min, max, step, unit), used by the flows and the panel API
 RANGES: Final[dict[str, tuple[float, float, float, str | None]]] = {
+    CONF_POLICE_VOLUME: (0, 1, 0.01, None),
+    CONF_POLICE_REPEAT: (1, 5, 1, None),
     CONF_ENTRY_DELAY: (0, 600, 1, "s"),
     CONF_EXIT_DELAY: (0, 600, 1, "s"),
     CONF_TRIGGER_TIME: (0, 7200, 1, "s"),

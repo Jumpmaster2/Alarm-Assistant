@@ -40,6 +40,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmConfigEntry) -> bo
     """Unload a config entry."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        async_unregister_panel(hass)
         await entry.runtime_data.async_shutdown()
     return unloaded
 

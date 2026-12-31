@@ -206,3 +206,19 @@ The tests with Home Assistant run on Linux. Before publishing, `scripts/check_pr
 ## License
 
 MIT
+
+## Alarm page and false alarms (0.9.0)
+
+The integrated alarm page is at `/alarm-assistant-alarm`. The **Alarm page** button in the overview opens it even without an alarm. It requires administrator access like the existing panel and has no additional sidebar entry. An empty `alarm_link` (default) links mobile alarm notifications to this page; a custom relative path overrides it. Mobile alarm notifications use high priority.
+
+Each camera can select a **Camera image for the alarm page**. Live video uses HA's `picture-entity` card, including in the Companion App. Privacy mode and missing cameras show placeholders. **Positions on the alarm page** sets the PTZ button order; empty shows every option. Set **Emergency numbers** under Reactions/Police as `Name|Number` entries (German default: `Polizei 110|110`, English: `Emergency 112|112`). Numbers allow 3–20 characters: optional `+`, digits, spaces, `-`, `/`. Calling opens the phone app, where you confirm the call yourself.
+
+The page shows alarm time and cause, police announcement progress and restoration after an inline false-alarm confirmation. Actions are disabled during restoration. The server maintains the rearming question across reloads and devices; the page requests an arming code when required. Errors and connection loss are visible. The read-only `alarm_assistant/alarm_page` WebSocket command supplies registered entity IDs and page settings, never codes or call targets.
+
+Frontend preview without HA: run `python3 -m http.server 8000` and open `/tests/frontend/alarm_preview.html`. Neutral scenarios cover alarm, expiry, rearming, missing camera, privacy and connection loss.
+
+“False alarm” ends the alarm without a code and restores saved lights, switches, cover positions and volumes from before the alarm. The first snapshot survives disarming, unlocking and restarts for up to 12 hours, until false alarm or the next arming from disarmed. The notification lists targets that could not be restored. The button only works during an alarm, entry delay or with a valid snapshot.
+
+“Alarm open” exposes the cause, trigger time and restoration status. After a false alarm, “False alarm question” stays on until successful arming, “Leave disarmed”, or 30 minutes. Configured automatic arming is skipped as with “Not this time”, until returning home, manual arming or changing the automatic arming switch.
+
+Configuring speech targets enables “Announce police informed”. Configure targets, players, volume, text and 1–5 repetitions under Reactions. This button only speaks the text; it does not contact the police. Afterwards volumes return to their pre-alarm levels, or their levels before the announcement when no snapshot is available.

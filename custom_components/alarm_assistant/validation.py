@@ -10,10 +10,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import valid_entity_id
 
 from .const import (
+    CONF_ALARM_LINK,
     CONF_ALLOW_OPEN,
     CONF_ARM_COVER,
     CONF_ARM_COVER_POSITION,
     CONF_AUTO_BYPASS,
+    CONF_CAMERA_ENTITY,
     CONF_CAMERA_PRESET,
     CONF_DETECT_SWITCHES,
     CONF_ENTITY,
@@ -35,11 +37,13 @@ from .const import (
     CONF_PERSON_PUSH,
     CONF_PERSON_SENSOR,
     CONF_PERSON_WIFI,
+    CONF_POLICE_NUMBERS,
     CONF_PRESENCE_MODE,
     CONF_PRIVACY,
     CONF_PRIVACY_DELAY,
     CONF_PTZ,
     CONF_PTZ_HOME,
+    CONF_PTZ_PAGE_PRESETS,
     CONF_RECORD_SWITCHES,
     CONF_TYPE,
     CONF_UNKNOWN_PRESENCE,
@@ -92,6 +96,8 @@ SUBENTRY_FIELDS: dict[str, dict[str, str]] = {
     },
     SUBENTRY_PERSON: {CONF_PERSON_WIFI: ENTITY},
     SUBENTRY_CAMERA: {
+        CONF_CAMERA_ENTITY: ENTITY,
+        CONF_PTZ_PAGE_PRESETS: LIST,
         CONF_PRIVACY: ENTITY,
         CONF_PTZ: ENTITY,
         CONF_PTZ_HOME: TEXT,
@@ -136,6 +142,8 @@ def _number(key: str, value: Any, integer: bool) -> int | float:
         minimum, maximum, _step, _unit = RANGES[key]
         if not minimum <= number <= maximum:
             raise FieldError(key, "out_of_range")
+    if key == "police_repeat" and not number.is_integer():
+        raise FieldError(key, "out_of_range")
     return int(number) if integer and number.is_integer() else number
 
 
@@ -170,6 +178,12 @@ def coerce_option(key: str, value: Any) -> Any:
     """Bring an option from the panel into its type (None: cleared)."""
     if key not in DEFAULTS and key not in OPTIONAL_TEXT_KEYS:
         raise FieldError(key, "unknown_option")
+    if (
+        key == CONF_ALARM_LINK
+        and value not in (None, "")
+        and (not isinstance(value, str) or not re.fullmatch(r"/(?![/\\])[^\\\s]*", value))
+    ):
+        raise FieldError(key, "invalid_alarm_link")
     if value is None or value == "":
         return None
     default = DEFAULTS.get(key)
@@ -179,6 +193,16 @@ def coerce_option(key: str, value: Any) -> Any:
         return _number(key, value, isinstance(default, int))
     if isinstance(default, list):
         values = _string_list(key, value)
+        if key == CONF_POLICE_NUMBERS:
+            for item in values:
+                name, separator, number = item.partition("|")
+                if (
+                    not separator
+                    or not name.strip()
+                    or not 3 <= len(number) <= 20
+                    or not re.fullmatch(r"\+?[0-9][0-9 /-]*", number)
+                ):
+                    raise FieldError(key, "invalid_police_number")
         if key in MULTI_CHOICES and any(v not in MULTI_CHOICES[key] for v in values):
             raise FieldError(key, "invalid_choice")
         return values
@@ -199,6 +223,8 @@ def validate_subentry(subentry_type: str, data: Mapping[str, Any]) -> dict[str, 
             continue
         if kind == ENTITY:
             result[key] = _entity(key, value)
+            if key == CONF_CAMERA_ENTITY and not result[key].startswith("camera."):
+                raise FieldError(key, "invalid_entity")
         elif kind == ENTITIES:
             result[key] = [_entity(key, v) for v in _string_list(key, value)]
         elif kind == LIST:

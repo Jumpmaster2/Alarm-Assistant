@@ -7,13 +7,15 @@
           "language": "Sprache der Meldungen",
           "notify_services": "Push-Benachrichtigungen",
           "notify_alarm_services": "Zusätzliche Alarm-Benachrichtigungen",
-          "notify_admin_services": "Technische Benachrichtigungen"
+          "notify_admin_services": "Technische Benachrichtigungen",
+          "alarm_link": "Alarmseite (relativer Pfad)"
         },
         "data_description": {
           "language": "Auto folgt Home Assistant.",
           "notify_services": "Handys, die alle Meldungen bekommen (Alarm, Scharfschalten, Warnungen).",
           "notify_alarm_services": "Bekommen nur den Alarm selbst (z. B. Pushover).",
-          "notify_admin_services": "Fehler des Bewegungsfilters und unterdrückte Bewegung."
+          "notify_admin_services": "Fehler des Bewegungsfilters und unterdrückte Bewegung.",
+          "alarm_link": "Leer: /alarm-assistant-alarm (integrierte Alarmseite). Ein eigener relativer Pfad überschreibt das Ziel."
         },
         "description": "Wer welche Meldungen bekommt. Alles Weitere (Sensoren, Reaktionen, Anruf, Anwesenheit, Kameras) wird danach auf der Seite Alarm Assistant in der Seitenleiste eingestellt."
       },
@@ -60,7 +62,9 @@
     },
     "error": {
       "code_invalid": "Der Code muss aus 4 bis 10 Ziffern bestehen (nur Zahlen, die Alarmzentrale zeigt ein Ziffernfeld).",
-      "code_mismatch": "Die beiden Codes stimmen nicht überein. Bitte zweimal denselben Code eingeben."
+      "code_mismatch": "Die beiden Codes stimmen nicht überein. Bitte zweimal denselben Code eingeben.",
+      "invalid_alarm_link": "Ein relativer Pfad mit genau einem führenden / ist erforderlich.",
+      "invalid_police_number": "Name|Nummer erforderlich; Nummer mit 3 bis 20 Zeichen und nur +, Ziffern, Leerzeichen, - oder /."
     }
   },
   "options": {
@@ -85,13 +89,15 @@
           "language": "Sprache der Meldungen",
           "notify_services": "Push-Benachrichtigungen",
           "notify_alarm_services": "Zusätzliche Alarm-Benachrichtigungen",
-          "notify_admin_services": "Technische Benachrichtigungen"
+          "notify_admin_services": "Technische Benachrichtigungen",
+          "alarm_link": "Alarmseite (relativer Pfad)"
         },
         "data_description": {
           "language": "Auto folgt Home Assistant.",
           "notify_services": "Handys, die alle Meldungen bekommen (Alarm, Scharfschalten, Warnungen).",
           "notify_alarm_services": "Bekommen nur den Alarm selbst (z. B. Pushover).",
-          "notify_admin_services": "Fehler des Bewegungsfilters und unterdrückte Bewegung."
+          "notify_admin_services": "Fehler des Bewegungsfilters und unterdrückte Bewegung.",
+          "alarm_link": "Leer: /alarm-assistant-alarm (integrierte Alarmseite). Ein eigener relativer Pfad überschreibt das Ziel."
         }
       },
       "alarm": {
@@ -152,12 +158,19 @@
             "data": {
               "announce_entities": "Durchsage-Ziele",
               "text_triggered": "Text bei Alarm",
-              "text_pending": "Text bei Eingangsverzögerung"
+              "text_pending": "Text bei Eingangsverzögerung",
+              "police_announce_entities": "Sprachziele für Polizeiansage",
+              "police_players": "Player für Polizeiansage",
+              "police_volume": "Lautstärke Polizeiansage",
+              "police_text": "Text Polizeiansage",
+              "police_repeat": "Wiederholungen Polizeiansage",
+              "police_numbers": "Notrufnummern"
             },
             "data_description": {
               "announce_entities": "Benachrichtigungs-Entitäten (z. B. Alexa-Durchsage auf allen Geräten).",
               "text_triggered": "Leer = Standardtext.",
-              "text_pending": "Leer = Standardtext."
+              "text_pending": "Leer = Standardtext.",
+              "police_numbers": "Je Eintrag Name|Nummer. Leer: Polizei 110|110. Nummer: optional +, Ziffern, Leerzeichen, - oder /; 3 bis 20 Zeichen."
             }
           },
           "siren": {
@@ -350,7 +363,9 @@
       "persons_required": "Für den Modus 'Personen' mindestens eine Person wählen oder 'WLAN der Handys' wählen.",
       "home_networks_required": "Für 'WLAN der Handys' mindestens ein Heim-WLAN eintragen (den Namen, den der WLAN-Sensor zuhause zeigt).",
       "lock_required": "Ein Türkontakt ist nur mit Türschloss sinnvoll: Schloss wählen oder den Türkontakt leeren.",
-      "hint_incomplete": "Fenster-offen-Hinweis: Mit Türkontakt bitte auch Fenster und Hinweis-Licht wählen (oder den Türkontakt leeren)."
+      "hint_incomplete": "Fenster-offen-Hinweis: Mit Türkontakt bitte auch Fenster und Hinweis-Licht wählen (oder den Türkontakt leeren).",
+      "invalid_alarm_link": "Ein relativer Pfad mit genau einem führenden / ist erforderlich.",
+      "invalid_police_number": "Name|Nummer erforderlich; Nummer mit 3 bis 20 Zeichen und nur +, Ziffern, Leerzeichen, - oder /."
     }
   },
   "config_subentries": {
@@ -426,7 +441,9 @@
             "person_sensor": "Person erkannt",
             "person_count_sensor": "Anzahl Personen",
             "person_image": "Personenbild",
-            "person_push": "Push mit Bild, wenn scharf"
+            "person_push": "Push mit Bild, wenn scharf",
+            "camera_entity": "Kamerabild für die Alarmseite",
+            "ptz_page_presets": "Positionen auf der Alarmseite"
           },
           "data_description": {
             "record_switches": "Aufnahme-Schalter (z. B. Frigate, eine lokale Videoanalyse). Bleiben an, solange der Saugroboter fährt.",
@@ -439,7 +456,9 @@
             "person_sensor": "Binärsensor 'Person erkannt' der Kamera; zählt auch für die Ursache eines Alarms.",
             "person_count_sensor": "Sensor mit der Anzahl erkannter Personen (alternativ zum Binärsensor).",
             "person_image": "Bild- oder Kamera-Entität; ihr Bild wird mit der Push-Meldung geschickt.",
-            "person_push": "Push mit Bild, wenn die Kamera eine Person erkennt und die Anlage nicht unscharf ist."
+            "person_push": "Push mit Bild, wenn die Kamera eine Person erkennt und die Anlage nicht unscharf ist.",
+            "camera_entity": "Optional. Livebild über die Home-Assistant-Karte.",
+            "ptz_page_presets": "Positionen als Textliste in dieser Reihenfolge. Leer: alle Positionen der Auswahl."
           },
           "description": "Privatsphäre aus, solange scharf oder Kinder alleine zuhause, Preset je Bewegungsmelder, Erkennung aus bei Live-Ansicht, Kindern und Saugroboter."
         },
@@ -456,7 +475,9 @@
             "person_sensor": "Person erkannt",
             "person_count_sensor": "Anzahl Personen",
             "person_image": "Personenbild",
-            "person_push": "Push mit Bild, wenn scharf"
+            "person_push": "Push mit Bild, wenn scharf",
+            "camera_entity": "Kamerabild für die Alarmseite",
+            "ptz_page_presets": "Positionen auf der Alarmseite"
           },
           "data_description": {
             "record_switches": "Aufnahme-Schalter (z. B. Frigate, eine lokale Videoanalyse). Bleiben an, solange der Saugroboter fährt.",
@@ -469,7 +490,9 @@
             "person_sensor": "Binärsensor 'Person erkannt' der Kamera; zählt auch für die Ursache eines Alarms.",
             "person_count_sensor": "Sensor mit der Anzahl erkannter Personen (alternativ zum Binärsensor).",
             "person_image": "Bild- oder Kamera-Entität; ihr Bild wird mit der Push-Meldung geschickt.",
-            "person_push": "Push mit Bild, wenn die Kamera eine Person erkennt und die Anlage nicht unscharf ist."
+            "person_push": "Push mit Bild, wenn die Kamera eine Person erkennt und die Anlage nicht unscharf ist.",
+            "camera_entity": "Optional. Livebild über die Home-Assistant-Karte.",
+            "ptz_page_presets": "Positionen als Textliste in dieser Reihenfolge. Leer: alle Positionen der Auswahl."
           }
         }
       },
@@ -648,6 +671,12 @@
       },
       "presence": {
         "name": "{name} zuhause"
+      },
+      "alarm_open": {
+        "name": "Alarm offen"
+      },
+      "false_alarm_question": {
+        "name": "Fehlalarm Rückfrage"
       }
     },
     "sensor": {
@@ -681,6 +710,15 @@
       },
       "test": {
         "name": "Testmeldung"
+      },
+      "false_alarm": {
+        "name": "Fehlalarm"
+      },
+      "police_announce": {
+        "name": "Ansage Polizei informiert"
+      },
+      "keep_disarmed": {
+        "name": "Anlage aus lassen"
       }
     }
   },
@@ -696,6 +734,9 @@
     },
     "arm_failed": {
       "message": "Scharfschalten nicht möglich, offen: {sensors}"
+    },
+    "no_alarm": {
+      "message": "Kein offener Alarm vorhanden."
     }
   }
 }
